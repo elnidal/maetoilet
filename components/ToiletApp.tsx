@@ -7,8 +7,10 @@ import { useMutation, useQuery } from "convex/react"
 import { api } from "@/convex/_generated/api"
 import { getExistingSubscription, isPushSupported, requestPushSubscription } from "@/lib/push-client"
 import { averageDurationMinutes } from "@/lib/stats"
-import { BellIcon, ChartIcon, Mascot } from "@/components/icons"
-import { InstallPromptBanner } from "@/components/InstallPromptBanner"
+import { BellIcon, ChartIcon } from "@/components/icons"
+import { Mascot } from "@/components/Mascot"
+import { Bubbles } from "@/components/Bubbles"
+import { InstallSection } from "@/components/InstallSection"
 import { Toast, type ToastTone } from "@/components/Toast"
 
 const JOKES_AVAILABLE = [
@@ -184,6 +186,41 @@ export function ToiletApp() {
       setMyVisit(logId)
     })
 
+  // Kapıdaki karekod /?gir=1 adresini açar: boşsa giriş kendiliğinden işaretlenir.
+  const scanHandled = useRef(false)
+  const [scanned, setScanned] = useState(false)
+  const loaded = status !== undefined
+  useEffect(() => {
+    if (!loaded || scanHandled.current) return
+    scanHandled.current = true
+    const url = new URL(window.location.href)
+    if (!url.searchParams.has("gir")) return
+    // Sayfa yenilenince tekrar giriş yapılmasın.
+    window.history.replaceState(null, "", url.pathname)
+
+    setTimeout(() => {
+      if (!status?.isOccupied) enterByScan()
+      else if (status.currentLogId !== myVisit) setScanned(true)
+    }, 0)
+  })
+
+  function enterByScan(replaceLogId?: NonNullable<typeof status>["currentLogId"]) {
+    run(async () => {
+      // Servis çalışanı hazır değilse giriş bekletilmez.
+      const sub = isPushSupported()
+        ? await Promise.race([
+            getExistingSubscription(),
+            new Promise<null>((resolve) => setTimeout(() => resolve(null), 1500)),
+          ])
+        : null
+      const { logId } = await enterMutation({ userName, endpoint: sub?.endpoint, replaceLogId })
+      store(VISIT_KEY, logId)
+      setMyVisit(logId)
+      setScanned(false)
+      showToast("Girişin işaretlendi. Çıkınca “Çıktım”a bas.", "success")
+    })
+  }
+
   const handleExit = () =>
     run(async () => {
       await exitMutation({ logId: status?.currentLogId })
@@ -247,7 +284,7 @@ export function ToiletApp() {
   if (status === undefined) {
     return (
       <main key="loading" className="flex min-h-dvh items-center justify-center bg-gradient-to-br from-indigo-600 to-purple-700">
-        <Mascot busy={false} className="h-28 animate-pulse" />
+        <Mascot busy={false} className="h-32" />
         <span className="sr-only">Yükleniyor…</span>
       </main>
     )
@@ -264,13 +301,10 @@ export function ToiletApp() {
   return (
     <main
       key="app"
-      className={`flex min-h-dvh flex-col items-center transition-colors duration-700 ${
-        isAvailable
-          ? "bg-gradient-to-b from-emerald-500 to-teal-700"
-          : "bg-gradient-to-b from-rose-500 to-red-700"
-      }`}
+      className={`relative flex min-h-dvh flex-col items-center ${isAvailable ? "bg-free" : "bg-busy"}`}
     >
-      <div className="flex w-full max-w-md flex-1 flex-col">
+      <Bubbles />
+      <div className="relative flex w-full max-w-md flex-1 flex-col">
         <header className="relative flex items-center justify-between px-5 pt-[max(1rem,env(safe-area-inset-top))] text-white">
           <h1 className="text-xl font-black tracking-tight">Taharet</h1>
           <div className="flex gap-2">
@@ -321,9 +355,7 @@ export function ToiletApp() {
         </header>
 
         <section className="flex flex-1 flex-col items-center justify-center px-6 py-6 text-center text-white">
-          <div className="flex h-48 w-48 items-center justify-center rounded-full bg-white/15 ring-8 ring-white/10">
-            <Mascot busy={!isAvailable} className={`h-32 ${isAvailable ? "" : "animate-pulse"}`} />
-          </div>
+          <Mascot busy={!isAvailable} className="h-[min(15rem,30dvh)]" />
           <h2 className="mt-6 text-6xl font-black tracking-tight" aria-live="polite">
             {isAvailable ? "Müsait" : isMine ? "İçeridesin" : "Dolu"}
           </h2>
@@ -343,8 +375,6 @@ export function ToiletApp() {
         </section>
 
         <section className="rounded-t-[2rem] bg-white p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] text-slate-700 shadow-2xl">
-          <InstallPromptBanner />
-
           {isAvailable && (
             <div className="space-y-3">
               <input
@@ -390,6 +420,18 @@ export function ToiletApp() {
 
           {!isAvailable && !isMine && (
             <div className="space-y-3">
+              {scanned && (
+                <div className="rounded-2xl bg-amber-50 p-3 text-center">
+                  <p className="text-sm font-semibold text-amber-900">Kapıdasın ama hâlâ “Dolu” görünüyor.</p>
+                  <button
+                    onClick={() => enterByScan(status?.currentLogId)}
+                    disabled={busy}
+                    className="mt-2 h-11 w-full rounded-xl bg-amber-500 font-bold text-white"
+                  >
+                    Önceki unutmuş, ben girdim
+                  </button>
+                </div>
+              )}
               {myEntry ? (
                 <button onClick={() => leaveQueueMutation({ id: myEntry._id })} className={`${PRIMARY} bg-slate-100 text-slate-700`}>
                   Haber vereceğim ✓ (vazgeç)
@@ -424,6 +466,8 @@ export function ToiletApp() {
               </div>
             </div>
           )}
+
+          <InstallSection />
         </section>
       </div>
 

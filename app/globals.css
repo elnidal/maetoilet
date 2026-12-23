@@ -37,3 +37,68 @@ body {
 .animate-toast-in {
   animation: toast-in 220ms ease-out;
 }
+
+/* Zemin: ışık alan renk küresi + yükselen baloncuklar */
+.bg-free {
+  background: radial-gradient(120% 70% at 50% 28%, #6ee7b7 0%, #10b981 45%, #0f766e 100%);
+}
+.bg-busy {
+  background: radial-gradient(120% 70% at 50% 28%, #fda4af 0%, #f43f5e 45%, #9f1239 100%);
+}
+.floating-bubble {
+  position: absolute;
+  bottom: -60px;
+  border-radius: 9999px;
+  background: radial-gradient(circle at 32% 30%, rgb(255 255 255 / 0.65), rgb(255 255 255 / 0.12) 45%, rgb(255 255 255 / 0.04));
+  border: 1px solid rgb(255 255 255 / 0.3);
+  animation: rise linear infinite;
+}
+@keyframes rise {
+  from { transform: translate(0, 0); }
+  50% { transform: translate(18px, -55dvh); }
+  to { transform: translate(-6px, -110dvh); }
+}
+
+/* Baloncuk karakteri */
+.mascot .m-body { transform-origin: 100px 200px; }
+.mascot .m-shadow { transform-origin: 100px 208px; }
+.mascot .m-eyes { transform-origin: 100px 96px; animation: blink 3.7s infinite; }
+.mascot .m-tuft { transform-origin: 104px 38px; animation: sway 0.7s ease-in-out infinite alternate; }
+.mascot .m-arm-l { transform-origin: 38px 112px; animation: sway 0.55s ease-in-out infinite alternate; }
+.mascot .m-arm-r { transform-origin: 162px 112px; animation: sway 0.55s ease-in-out infinite alternate-reverse; }
+.mascot .m-sweat { animation: drip 1.4s ease-in infinite; }
+.mascot-free .m-body { animation: hop 1.15s infinite; }
+.mascot-free .m-shadow { animation: hop-shadow 1.15s infinite; }
+.mascot-busy .m-body { animation: squirm 0.5s ease-in-out infinite; }
+
+@keyframes hop {
+  0%, 100% { transform: translateY(0) scale(1.08, 0.9); }
+  18% { transform: translateY(-6px) scale(0.93, 1.09); }
+  50% { transform: translateY(-34px) scale(1) rotate(4deg); }
+  82% { transform: translateY(-6px) scale(0.94, 1.07); }
+}
+@keyframes hop-shadow {
+  0%, 100% { transform: scale(1.1); }
+  50% { transform: scale(0.6); }
+}
+@keyframes squirm {
+  0%, 100% { transform: rotate(-5deg) scale(1.05, 0.94); }
+  50% { transform: rotate(5deg) scale(0.95, 1.05); }
+}
+@keyframes blink {
+  0%, 92%, 100% { transform: scaleY(1); }
+  95% { transform: scaleY(0.08); }
+}
+@keyframes sway {
+  from { transform: rotate(-12deg); }
+  to { transform: rotate(14deg); }
+}
+@keyframes drip {
+  0% { transform: translateY(0); opacity: 1; }
+  100% { transform: translateY(22px); opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .floating-bubble { display: none; }
+  .mascot * { animation: none !important; }
+}

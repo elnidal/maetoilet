@@ -14,15 +14,34 @@ export const enter = mutation({
   args: {
     userName: v.optional(v.string()),
     subscriptionId: v.optional(v.id("pushSubscriptions")),
+    /** Karekodla girişte abonelik kimliği henüz yüklenmemiş olabilir. */
+    endpoint: v.optional(v.string()),
+    /** Önceki kişi çıkışı unuttuysa: onun ziyaretini kapatıp yerine geç. */
+    replaceLogId: v.optional(v.id("usageLogs")),
   },
   handler: async (ctx, args) => {
     const existing = await ctx.db.query("toiletStatus").first()
-    if (existing?.isOccupied) {
-      throw new Error("already_occupied")
-    }
-
     const now = Date.now()
+    if (existing?.isOccupied) {
+      if (!args.replaceLogId || existing.currentLogId !== args.replaceLogId) {
+        throw new Error("already_occupied")
+      }
+      // Boşalma duyurusu yapılmaz: tuvalet hâlâ dolu, bekleyenler sırada kalır.
+      if (existing.reminderJobId) await ctx.scheduler.cancel(existing.reminderJobId)
+      await ctx.db.patch(args.replaceLogId, {
+        exitedAt: now,
+        durationMinutes: Math.max(0, Math.round((now - (existing.occupiedSince ?? now)) / 60000)),
+        autoReset: true,
+      })
+    }
     const displayName = args.userName?.trim().slice(0, 60) || "Biri"
+
+    const endpoint = args.endpoint
+    const subscriptionId =
+      args.subscriptionId ??
+      (endpoint
+        ? (await ctx.db.query("pushSubscriptions").withIndex("by_endpoint", (q) => q.eq("endpoint", endpoint)).first())?._id
+        : undefined)
 
     const logId = await ctx.db.insert("usageLogs", {
       userName: args.userName?.trim().slice(0, 60) || undefined,
@@ -36,7 +55,9 @@ export const enter = mutation({
         currentUserName: displayName,
         occupiedSince: now,
         nudgedAt: undefined,
-        occupantSubscriptionId: args.subscriptionId,
+        remindAt: undefined,
+        reminderJobId: undefined,
+        occupantSubscriptionId: subscriptionId,
         currentLogId: logId,
         lastUpdated: now,
       })
@@ -45,7 +66,7 @@ export const enter = mutation({
         isOccupied: true,
         currentUserName: displayName,
         occupiedSince: now,
-        occupantSubscriptionId: args.subscriptionId,
+        occupantSubscriptionId: subscriptionId,
         currentLogId: logId,
         lastUpdated: now,
       })
@@ -55,7 +76,7 @@ export const enter = mutation({
       title: "🚫 Tuvalet doldu",
       body: `${displayName} içeride. Boşuna yürüme, biraz bekle 😄`,
       tag: "toilet-status",
-      excludeId: args.subscriptionId,
+      excludeId: subscriptionId,
     })
 
     return { logId }
