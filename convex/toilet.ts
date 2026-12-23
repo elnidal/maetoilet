@@ -1,4 +1,4 @@
-import { v } from "convex/values"
+import { ConvexError, v } from "convex/values"
 import { mutation, query, internalMutation, type MutationCtx } from "./_generated/server"
 import { internal } from "./_generated/api"
 import { AUTO_RESET_AFTER_MINUTES, NUDGE_AFTER_MINUTES } from "./constants"
@@ -24,7 +24,7 @@ export const enter = mutation({
     const now = Date.now()
     if (existing?.isOccupied) {
       if (!args.replaceLogId || existing.currentLogId !== args.replaceLogId) {
-        throw new Error("already_occupied")
+        throw new ConvexError("already_occupied")
       }
       // Boşalma duyurusu yapılmaz: tuvalet hâlâ dolu, bekleyenler sırada kalır.
       if (existing.reminderJobId) await ctx.scheduler.cancel(existing.reminderJobId)
@@ -92,7 +92,7 @@ export const setReminder = mutation({
   },
   handler: async (ctx, args) => {
     const status = await ctx.db.query("toiletStatus").first()
-    if (!status?.isOccupied || status.currentLogId !== args.logId) throw new Error("visit_changed")
+    if (!status?.isOccupied || status.currentLogId !== args.logId) throw new ConvexError("visit_changed")
     if (status.reminderJobId) await ctx.scheduler.cancel(status.reminderJobId)
 
     if (args.minutes <= 0 || !args.subscriptionId) {
@@ -133,9 +133,9 @@ export const exit = mutation({
   handler: async (ctx, args) => {
     const status = await ctx.db.query("toiletStatus").first()
     // Gecikmiş bir "Çıktım" başkasının ziyaretini kapatmasın.
-    if (args.logId && status?.currentLogId !== args.logId) throw new Error("visit_changed")
+    if (args.logId && status?.currentLogId !== args.logId) throw new ConvexError("visit_changed")
     const result = await freeToilet(ctx, { autoReset: false })
-    if (!result) throw new Error("not_occupied")
+    if (!result) throw new ConvexError("not_occupied")
     return result
   },
 })
@@ -145,7 +145,7 @@ export const forceReset = mutation({
   args: {},
   handler: async (ctx) => {
     const result = await freeToilet(ctx, { autoReset: true, reason: "forced" })
-    if (!result) throw new Error("not_occupied")
+    if (!result) throw new ConvexError("not_occupied")
     return result
   },
 })

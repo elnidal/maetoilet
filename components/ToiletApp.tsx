@@ -4,12 +4,15 @@ import { useEffect, useMemo, useRef, useState } from "react"
 import Link from "next/link"
 import confetti from "canvas-confetti"
 import { useMutation, useQuery } from "convex/react"
+import { ConvexError } from "convex/values"
 import { api } from "@/convex/_generated/api"
 import { getExistingSubscription, isPushSupported, requestPushSubscription } from "@/lib/push-client"
 import { averageDurationMinutes } from "@/lib/stats"
 import { BellIcon, ChartIcon } from "@/components/icons"
 import { Mascot } from "@/components/Mascot"
 import { Bubbles } from "@/components/Bubbles"
+import { Wall } from "@/components/Wall"
+import { QuietBoundary } from "@/components/QuietBoundary"
 import { InstallSection } from "@/components/InstallSection"
 import { Toast, type ToastTone } from "@/components/Toast"
 
@@ -150,7 +153,8 @@ export function ToiletApp() {
       await action()
     } catch (err) {
       console.error(err)
-      const msg = err instanceof Error ? err.message : ""
+      // Sunucu kodları err.data ile, tarayıcı hataları message ile gelir.
+      const msg = err instanceof ConvexError ? String(err.data) : err instanceof Error ? err.message : ""
       if (msg.includes("already_occupied")) showToast("Birileri tam senden önce girdi galiba 😅")
       else if (msg.includes("already_free")) showToast("Zaten boşaldı, hadi git!", "success")
       else if (msg.includes("visit_changed")) showToast("Bu arada içerideki değişmiş, ekrana tekrar bak.")
@@ -355,7 +359,7 @@ export function ToiletApp() {
         </header>
 
         <section className="flex flex-1 flex-col items-center justify-center px-6 py-6 text-center text-white">
-          <Mascot busy={!isAvailable} className="h-[min(15rem,30dvh)]" />
+          <Mascot busy={!isAvailable} className="h-[min(13rem,23dvh)]" />
           <h2 className="mt-6 text-6xl font-black tracking-tight" aria-live="polite">
             {isAvailable ? "Müsait" : isMine ? "İçeridesin" : "Dolu"}
           </h2>
@@ -372,6 +376,10 @@ export function ToiletApp() {
               )}
             </div>
           )}
+
+          <QuietBoundary>
+            <Wall large={!isAvailable} userName={userName} />
+          </QuietBoundary>
         </section>
 
         <section className="rounded-t-[2rem] bg-white p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] text-slate-700 shadow-2xl">

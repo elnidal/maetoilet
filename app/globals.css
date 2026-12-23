@@ -102,3 +102,9 @@ body {
   .floating-bubble { display: none; }
   .mascot * { animation: none !important; }
 }
+
+.bubble-pop { animation: pop 320ms ease-out; }
+@keyframes pop {
+  40% { transform: scale(1.35); }
+  70% { transform: scale(0.9); }
+}

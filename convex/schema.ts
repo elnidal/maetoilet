@@ -31,6 +31,12 @@ export default defineSchema({
     notifyAll: v.optional(v.boolean()),
   }).index("by_endpoint", ["endpoint"]),
 
+  wallNotes: defineTable({
+    text: v.string(),
+    name: v.optional(v.string()),
+    likes: v.number(),
+  }),
+
   waitingQueue: defineTable({
     userName: v.string(),
     subscriptionId: v.optional(v.id("pushSubscriptions")),

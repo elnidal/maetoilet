@@ -1,4 +1,4 @@
-import { v } from "convex/values"
+import { ConvexError, v } from "convex/values"
 import { mutation, query } from "./_generated/server"
 
 export const list = query({
@@ -13,7 +13,7 @@ export const join = mutation({
   args: { userName: v.string(), subscriptionId: v.optional(v.id("pushSubscriptions")) },
   handler: async (ctx, args) => {
     const status = await ctx.db.query("toiletStatus").first()
-    if (!status?.isOccupied) throw new Error("already_free")
+    if (!status?.isOccupied) throw new ConvexError("already_free")
     const userName = args.userName.trim().slice(0, 60) || "Biri"
     if (args.subscriptionId) {
       const entries = await ctx.db.query("waitingQueue").collect()

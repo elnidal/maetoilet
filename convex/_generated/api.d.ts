@@ -15,6 +15,7 @@ import type * as pushSubscriptions from "../pushSubscriptions.js";
 import type * as queue from "../queue.js";
 import type * as toilet from "../toilet.js";
 import type * as usageLogs from "../usageLogs.js";
+import type * as wall from "../wall.js";
 
 import type {
   ApiFromModules,
@@ -30,6 +31,7 @@ declare const fullApi: ApiFromModules<{
   queue: typeof queue;
   toilet: typeof toilet;
   usageLogs: typeof usageLogs;
+  wall: typeof wall;
 }>;
 
 /**
