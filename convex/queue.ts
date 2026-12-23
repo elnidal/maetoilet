@@ -1,5 +1,5 @@
 import { v } from "convex/values"
-import { mutation, query, internalQuery, internalMutation } from "./_generated/server"
+import { mutation, query } from "./_generated/server"
 
 export const list = query({
   args: {},
@@ -12,8 +12,13 @@ export const list = query({
 export const join = mutation({
   args: { userName: v.string(), subscriptionId: v.optional(v.id("pushSubscriptions")) },
   handler: async (ctx, args) => {
-    const userName = args.userName.trim().slice(0, 60)
-    if (!userName) throw new Error("missing_name")
+    const status = await ctx.db.query("toiletStatus").first()
+    if (!status?.isOccupied) throw new Error("already_free")
+    const userName = args.userName.trim().slice(0, 60) || "Biri"
+    if (args.subscriptionId) {
+      const entries = await ctx.db.query("waitingQueue").collect()
+      if (entries.some((e) => e.subscriptionId === args.subscriptionId)) return
+    }
     await ctx.db.insert("waitingQueue", {
       userName,
       subscriptionId: args.subscriptionId,
@@ -26,18 +31,5 @@ export const leave = mutation({
   args: { id: v.id("waitingQueue") },
   handler: async (ctx, args) => {
     await ctx.db.delete(args.id)
-  },
-})
-
-export const listInternal = internalQuery({
-  args: {},
-  handler: async (ctx) => await ctx.db.query("waitingQueue").collect(),
-})
-
-export const clearAll = internalMutation({
-  args: {},
-  handler: async (ctx) => {
-    const all = await ctx.db.query("waitingQueue").collect()
-    await Promise.all(all.map((entry) => ctx.db.delete(entry._id)))
   },
 })

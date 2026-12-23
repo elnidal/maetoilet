@@ -7,6 +7,7 @@ export const subscribe = mutation({
     p256dh: v.string(),
     auth: v.string(),
     userName: v.optional(v.string()),
+    notifyAll: v.optional(v.boolean()),
   },
   handler: async (ctx, args) => {
     const existing = await ctx.db
@@ -19,6 +20,7 @@ export const subscribe = mutation({
         p256dh: args.p256dh,
         auth: args.auth,
         userName: args.userName?.trim().slice(0, 60) || undefined,
+        ...(args.notifyAll === undefined ? {} : { notifyAll: args.notifyAll }),
       })
       return existing._id
     }
@@ -28,6 +30,7 @@ export const subscribe = mutation({
       p256dh: args.p256dh,
       auth: args.auth,
       userName: args.userName?.trim().slice(0, 60) || undefined,
+      notifyAll: args.notifyAll,
     })
   },
 })
@@ -39,7 +42,23 @@ export const unsubscribe = mutation({
       .query("pushSubscriptions")
       .withIndex("by_endpoint", (q) => q.eq("endpoint", args.endpoint))
       .first()
-    if (existing) await ctx.db.delete(existing._id)
+    if (!existing) return
+
+    // Bildirimi kapatan kişiye verilmiş sözler de silinir.
+    const entries = await ctx.db.query("waitingQueue").collect()
+    await Promise.all(
+      entries.filter((e) => e.subscriptionId === existing._id).map((e) => ctx.db.delete(e._id)),
+    )
+    const status = await ctx.db.query("toiletStatus").first()
+    if (status?.occupantSubscriptionId === existing._id) {
+      if (status.reminderJobId) await ctx.scheduler.cancel(status.reminderJobId)
+      await ctx.db.patch(status._id, {
+        occupantSubscriptionId: undefined,
+        remindAt: undefined,
+        reminderJobId: undefined,
+      })
+    }
+    await ctx.db.delete(existing._id)
   },
 })
 

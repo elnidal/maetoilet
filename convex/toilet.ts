@@ -55,13 +55,64 @@ export const enter = mutation({
       title: "🚫 Tuvalet doldu",
       body: `${displayName} içeride. Boşuna yürüme, biraz bekle 😄`,
       tag: "toilet-status",
+      excludeId: args.subscriptionId,
+    })
+
+    return { logId }
+  },
+})
+
+/** İçerideki kişi için "X dakika sonra çıkışı hatırlat". minutes = 0 iptal eder. */
+export const setReminder = mutation({
+  args: {
+    logId: v.id("usageLogs"),
+    minutes: v.number(),
+    subscriptionId: v.optional(v.id("pushSubscriptions")),
+  },
+  handler: async (ctx, args) => {
+    const status = await ctx.db.query("toiletStatus").first()
+    if (!status?.isOccupied || status.currentLogId !== args.logId) throw new Error("visit_changed")
+    if (status.reminderJobId) await ctx.scheduler.cancel(status.reminderJobId)
+
+    if (args.minutes <= 0 || !args.subscriptionId) {
+      await ctx.db.patch(status._id, { remindAt: undefined, reminderJobId: undefined })
+      return
+    }
+
+    const delayMs = Math.min(args.minutes, AUTO_RESET_AFTER_MINUTES) * 60000
+    const reminderJobId = await ctx.scheduler.runAfter(delayMs, internal.toilet.remind, {
+      logId: args.logId,
+      subscriptionId: args.subscriptionId,
+    })
+    await ctx.db.patch(status._id, {
+      remindAt: Date.now() + delayMs,
+      reminderJobId,
+      occupantSubscriptionId: args.subscriptionId,
+    })
+  },
+})
+
+export const remind = internalMutation({
+  args: { logId: v.id("usageLogs"), subscriptionId: v.id("pushSubscriptions") },
+  handler: async (ctx, args) => {
+    const status = await ctx.db.query("toiletStatus").first()
+    if (!status?.isOccupied || status.currentLogId !== args.logId) return
+    await ctx.db.patch(status._id, { remindAt: undefined, reminderJobId: undefined })
+    await ctx.scheduler.runAfter(0, internal.push.sendToSubscription, {
+      subscriptionId: args.subscriptionId,
+      title: "⏰ Hatırlatma",
+      body: "Çıktıysan \"Çıktım\" düğmesine basmayı unutma.",
+      tag: "reminder",
     })
   },
 })
 
 export const exit = mutation({
-  args: {},
-  handler: async (ctx) => {
+  args: { logId: v.optional(v.id("usageLogs")) },
+  handler: async (ctx, args) => {
+    const status = await ctx.db.query("toiletStatus").first()
+    // Gecikmiş bir "Çıktım" başkasının ziyaretini kapatmasın.
+    if (args.logId && status?.currentLogId !== args.logId) throw new Error("visit_changed")
     const result = await freeToilet(ctx, { autoReset: false })
     if (!result) throw new Error("not_occupied")
     return result
@@ -122,8 +173,11 @@ async function freeToilet(
     nudgedAt: undefined,
     occupantSubscriptionId: undefined,
     currentLogId: undefined,
+    remindAt: undefined,
+    reminderJobId: undefined,
     lastUpdated: now,
   })
+  if (status.reminderJobId) await ctx.scheduler.cancel(status.reminderJobId)
 
   if (status.currentLogId) {
     await ctx.db.patch(status.currentLogId, {
@@ -146,9 +200,17 @@ async function freeToilet(
         ? `${status.currentUserName ?? "Biri"} ${durationMinutes} dakikadır içerideydi, sistem otomatik boşalttı.`
         : "Artık kullanıma hazır 🚽"
 
-  await ctx.scheduler.runAfter(0, internal.push.broadcast, { title, body, tag: "toilet-status" })
+  // Bekleyenler aynı işlemde okunup silinir; böylece kimse iki bildirim almaz.
+  const waiting = await ctx.db.query("waitingQueue").collect()
+  waiting.sort((a, b) => a.joinedAt - b.joinedAt)
+  await Promise.all(waiting.map((entry) => ctx.db.delete(entry._id)))
 
-  await ctx.scheduler.runAfter(0, internal.push.notifyQueueAndClear, {})
+  await ctx.scheduler.runAfter(0, internal.push.announceFree, {
+    title,
+    body,
+    waiterIds: waiting.flatMap((entry) => (entry.subscriptionId ? [entry.subscriptionId] : [])),
+    excludeId: opts.autoReset ? undefined : status.occupantSubscriptionId,
+  })
 
   return { durationMinutes }
 }

@@ -7,7 +7,7 @@ import { useMutation, useQuery } from "convex/react"
 import { api } from "@/convex/_generated/api"
 import { getExistingSubscription, isPushSupported, requestPushSubscription } from "@/lib/push-client"
 import { averageDurationMinutes } from "@/lib/stats"
-import { BellIcon } from "@/components/icons"
+import { BellIcon, ChartIcon, Mascot } from "@/components/icons"
 import { InstallPromptBanner } from "@/components/InstallPromptBanner"
 import { Toast, type ToastTone } from "@/components/Toast"
 
@@ -49,6 +49,27 @@ function formatElapsed(totalSeconds: number) {
   return `${m}:${s.toString().padStart(2, "0")}`
 }
 
+const NAME_KEY = "taharet-name"
+const VISIT_KEY = "taharet-my-visit"
+const REMINDER_CHOICES = [3, 5, 10]
+
+function readStored(key: string) {
+  try {
+    return localStorage.getItem(key) ?? ""
+  } catch {
+    return ""
+  }
+}
+
+function store(key: string, value: string) {
+  try {
+    localStorage.setItem(key, value)
+  } catch {}
+}
+
+const PRIMARY =
+  "h-14 w-full rounded-2xl text-lg font-bold shadow-lg transition active:scale-[0.98] disabled:opacity-50"
+
 export function ToiletApp() {
   const status = useQuery(api.toilet.getStatus)
   const queue = useQuery(api.queue.list) ?? []
@@ -58,13 +79,17 @@ export function ToiletApp() {
   const enterMutation = useMutation(api.toilet.enter)
   const exitMutation = useMutation(api.toilet.exit)
   const forceResetMutation = useMutation(api.toilet.forceReset)
+  const reminderMutation = useMutation(api.toilet.setReminder)
   const subscribeMutation = useMutation(api.pushSubscriptions.subscribe)
   const unsubscribeMutation = useMutation(api.pushSubscriptions.unsubscribe)
   const joinQueueMutation = useMutation(api.queue.join)
   const leaveQueueMutation = useMutation(api.queue.leave)
 
-  const [userName, setUserName] = useState("")
+  // İlk çizim "Yükleniyor" olduğu için localStorage burada güvenle okunabilir.
+  const [userName, setUserName] = useState(() => readStored(NAME_KEY))
+  const [myVisit, setMyVisit] = useState(() => readStored(VISIT_KEY))
   const [busy, setBusy] = useState(false)
+  const [settingsOpen, setSettingsOpen] = useState(false)
   const [now, setNow] = useState<number | null>(null)
   const [browserSub, setBrowserSub] = useState<PushSubscription | null>(null)
   const [toast, setToast] = useState<{ message: string; tone: ToastTone } | null>(null)
@@ -105,263 +130,301 @@ export function ToiletApp() {
   )
 
   useEffect(() => {
-    if (!status?.isOccupied || !status.occupiedSince) return
+    if (!status?.isOccupied) return
     const id = setInterval(() => setNow(Date.now()), 1000)
     return () => clearInterval(id)
-  }, [status?.isOccupied, status?.occupiedSince])
+  }, [status?.isOccupied])
 
   const elapsedSeconds =
     status?.isOccupied && status.occupiedSince && now
       ? Math.max(0, Math.floor((now - status.occupiedSince) / 1000))
       : 0
 
-  const estimatedRemainingMinutes =
-    avgMinutes !== null ? avgMinutes - Math.floor(elapsedSeconds / 60) : null
+  const remainingMinutes = avgMinutes ? avgMinutes - Math.floor(elapsedSeconds / 60) : null
 
-  async function handleEnter() {
+  async function run(action: () => Promise<void>, errorMessage = "Bir şeyler ters gitti, tekrar dene.") {
     setBusy(true)
     try {
-      await enterMutation({ userName, subscriptionId: subscriptionDoc?._id })
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : ""
-      showToast(
-        msg.includes("already_occupied")
-          ? "Birileri tam senden önce girdi galiba 😅"
-          : "Bir şeyler ters gitti, tekrar dene.",
-      )
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  async function handleExit() {
-    setBusy(true)
-    try {
-      await exitMutation({})
-      showToast("Çıkış kaydedildi, sağ ol! 👋", "success")
-    } catch {
-      showToast("Çıkış kaydedilemedi, tekrar dene.")
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  async function handleToggleNotifications() {
-    setBusy(true)
-    try {
-      if (browserSub) {
-        await unsubscribeMutation({ endpoint: browserSub.endpoint })
-        await browserSub.unsubscribe()
-        setBrowserSub(null)
-        showToast("Bildirimler kapatıldı", "success")
-      } else {
-        const sub = await requestPushSubscription()
-        const json = sub.toJSON()
-        await subscribeMutation({
-          endpoint: json.endpoint!,
-          p256dh: json.keys!.p256dh!,
-          auth: json.keys!.auth!,
-          userName,
-        })
-        setBrowserSub(sub)
-        showToast("Bildirimler açıldı 🔔", "success")
-      }
+      await action()
     } catch (err) {
       console.error(err)
-      showToast("Bildirim izni alınamadı. Tarayıcı/telefon ayarlarından izin verildiğinden emin ol.")
+      const msg = err instanceof Error ? err.message : ""
+      if (msg.includes("already_occupied")) showToast("Birileri tam senden önce girdi galiba 😅")
+      else if (msg.includes("already_free")) showToast("Zaten boşaldı, hadi git!", "success")
+      else if (msg.includes("visit_changed")) showToast("Bu arada içerideki değişmiş, ekrana tekrar bak.")
+      else if (msg.includes("permission_denied") || msg.includes("push_not_supported"))
+        showToast("Bildirim açılamadı. iPhone'da önce uygulamayı ana ekrana ekle.")
+      else showToast(errorMessage)
     } finally {
       setBusy(false)
     }
   }
 
-  async function handleJoinQueue() {
-    if (!userName.trim()) {
-      showToast("Sıraya girmek için önce ismini yaz.")
-      return
-    }
-    setBusy(true)
-    try {
-      await joinQueueMutation({ userName, subscriptionId: subscriptionDoc?._id })
-      showToast("Sıraya eklendin, boşalınca haber veririz 🎉", "success")
-    } finally {
-      setBusy(false)
-    }
+  /** Bu cihazın bildirim aboneliğini döndürür, yoksa izin isteyip oluşturur. */
+  async function ensureSubscription(notifyAll: boolean) {
+    if (subscriptionDoc) return subscriptionDoc._id
+    const sub = browserSub ?? (await requestPushSubscription())
+    const json = sub.toJSON()
+    const id = await subscribeMutation({
+      endpoint: json.endpoint!,
+      p256dh: json.keys!.p256dh!,
+      auth: json.keys!.auth!,
+      userName,
+      notifyAll: browserSub ? undefined : notifyAll,
+    })
+    setBrowserSub(sub)
+    return id
   }
 
-  async function handleLeaveQueue(id: (typeof queue)[number]["_id"]) {
-    await leaveQueueMutation({ id })
-  }
+  const handleEnter = () =>
+    run(async () => {
+      store(NAME_KEY, userName.trim())
+      const { logId } = await enterMutation({ userName, subscriptionId: subscriptionDoc?._id })
+      store(VISIT_KEY, logId)
+      setMyVisit(logId)
+    })
 
-  async function handleForceReset() {
-    const ok = confirm(
-      "Durumu zorla sıfırlamak istediğine emin misin? Bunu sadece durum takılı kaldıysa (biri çıkışı işaretlemeden gittiyse) kullan.",
-    )
-    if (!ok) return
-    setBusy(true)
-    try {
+  const handleExit = () =>
+    run(async () => {
+      await exitMutation({ logId: status?.currentLogId })
+      showToast("Çıkış kaydedildi, sağ ol! 👋", "success")
+    }, "Çıkış kaydedilemedi, tekrar dene.")
+
+  const handleReminder = (minutes: number) =>
+    run(async () => {
+      // Ziyaret, izin penceresi açılmadan önce sabitlenir.
+      const logId = status?.currentLogId
+      if (!logId) return
+      const subscriptionId = minutes > 0 ? await ensureSubscription(false) : undefined
+      await reminderMutation({ logId, minutes, subscriptionId })
+      showToast(minutes > 0 ? `${minutes} dk sonra hatırlatacağım ⏰` : "Hatırlatma iptal edildi", "success")
+    })
+
+  const handleNotifyWhenFree = () =>
+    run(async () => {
+      store(NAME_KEY, userName.trim())
+      const subscriptionId = await ensureSubscription(false)
+      await joinQueueMutation({ userName, subscriptionId })
+      showToast("Boşalınca haber vereceğim 🎉", "success")
+    })
+
+  const handleEnableAll = () =>
+    run(async () => {
+      await ensureSubscription(true)
+      showToast("Bildirimler açıldı 🔔", "success")
+    })
+
+  const handleToggleAll = () =>
+    run(async () => {
+      if (!browserSub || !subscriptionDoc) return
+      const json = browserSub.toJSON()
+      await subscribeMutation({
+        endpoint: json.endpoint!,
+        p256dh: json.keys!.p256dh!,
+        auth: json.keys!.auth!,
+        userName,
+        notifyAll: subscriptionDoc.notifyAll === false,
+      })
+    })
+
+  const handleDisable = () =>
+    run(async () => {
+      if (!browserSub) return
+      await unsubscribeMutation({ endpoint: browserSub.endpoint })
+      await browserSub.unsubscribe()
+      setBrowserSub(null)
+      showToast("Bildirimler kapatıldı", "success")
+    })
+
+  function handleForceReset() {
+    if (!confirm("İçeride kimse yok mu? Durum 'Müsait' olarak sıfırlanacak.")) return
+    run(async () => {
       await forceResetMutation({})
       showToast("Durum sıfırlandı", "success")
-    } catch {
-      showToast("Sıfırlanamadı, tekrar dene.")
-    } finally {
-      setBusy(false)
-    }
+    }, "Sıfırlanamadı, tekrar dene.")
   }
 
   if (status === undefined) {
     return (
-      <main className="flex min-h-screen items-center justify-center bg-gradient-to-br from-indigo-600 via-purple-600 to-fuchsia-600">
-        <p className="animate-pulse text-lg text-white/90">Yükleniyor…</p>
+      <main key="loading" className="flex min-h-dvh items-center justify-center bg-gradient-to-br from-indigo-600 to-purple-700">
+        <Mascot busy={false} className="h-28 animate-pulse" />
+        <span className="sr-only">Yükleniyor…</span>
       </main>
     )
   }
 
   const isAvailable = !status?.isOccupied
-  const notifOn = !!browserSub
+  const isMine = !isAvailable && !!myVisit && status?.currentLogId === myVisit
+  const notifOn = !!subscriptionDoc
+  const allOn = notifOn && subscriptionDoc?.notifyAll !== false
+  const myEntry = queue.find((q) => subscriptionDoc && q.subscriptionId === subscriptionDoc._id)
+  const reminderLeft =
+    status?.remindAt && now ? Math.max(1, Math.ceil((status.remindAt - now) / 60000)) : null
 
   return (
     <main
-      className={`flex min-h-screen flex-col items-center justify-center p-4 transition-colors duration-700 ${
+      key="app"
+      className={`flex min-h-dvh flex-col items-center transition-colors duration-700 ${
         isAvailable
-          ? "bg-gradient-to-br from-emerald-500 via-teal-500 to-cyan-600"
-          : "bg-gradient-to-br from-rose-600 via-red-600 to-orange-600"
+          ? "bg-gradient-to-b from-emerald-500 to-teal-700"
+          : "bg-gradient-to-b from-rose-500 to-red-700"
       }`}
     >
-      <div className="w-full max-w-md rounded-[2rem] bg-white/95 p-6 shadow-2xl backdrop-blur">
-        <InstallPromptBanner />
-        <div className="mb-6 flex items-center justify-between">
-          <h1 className="flex items-center gap-2 text-xl font-black tracking-tight text-slate-900">
-            <span className="text-3xl leading-none">🚽</span>
-            Taharet
-          </h1>
-          <div className="flex items-center gap-2">
+      <div className="flex w-full max-w-md flex-1 flex-col">
+        <header className="relative flex items-center justify-between px-5 pt-[max(1rem,env(safe-area-inset-top))] text-white">
+          <h1 className="text-xl font-black tracking-tight">Taharet</h1>
+          <div className="flex gap-2">
             <Link
               href="/istatistik"
-              className="rounded-full bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-200"
+              aria-label="İstatistik"
+              className="flex h-11 w-11 items-center justify-center rounded-full bg-white/20 hover:bg-white/30"
             >
-              📊 İstatistik
+              <ChartIcon />
             </Link>
             <button
-              onClick={handleToggleNotifications}
-              disabled={busy}
-              title={notifOn ? "Bildirimleri kapat" : "Bildirimleri aç"}
-              className={`rounded-full p-2.5 transition ${
-                notifOn ? "bg-indigo-100 text-indigo-600" : "bg-slate-100 text-slate-400"
+              onClick={() => setSettingsOpen((open) => !open)}
+              aria-label="Bildirim ayarları"
+              aria-expanded={settingsOpen}
+              className={`flex h-11 w-11 items-center justify-center rounded-full ${
+                notifOn ? "bg-white text-indigo-600" : "bg-white/20 hover:bg-white/30"
               }`}
             >
               <BellIcon muted={!notifOn} />
             </button>
           </div>
-        </div>
 
-        <div
-          className={`mb-6 rounded-[1.75rem] p-8 text-center shadow-inner transition-all ${
-            isAvailable
-              ? "bg-gradient-to-br from-emerald-400 to-teal-500"
-              : "bg-gradient-to-br from-rose-500 to-orange-500"
-          }`}
-        >
-          <div className="mb-3 animate-bounce text-7xl drop-shadow-md">
-            {isAvailable ? "✅" : "🚫"}
+          {settingsOpen && (
+            <div className="absolute right-5 top-full z-10 mt-2 w-72 rounded-2xl bg-white p-4 text-sm text-slate-700 shadow-2xl">
+              {notifOn ? (
+                <>
+                  <label className="flex items-center justify-between gap-3 font-semibold">
+                    Her giriş-çıkışta bildir
+                    <input type="checkbox" checked={allOn} onChange={handleToggleAll} disabled={busy} className="h-5 w-5 accent-indigo-600" />
+                  </label>
+                  <p className="mt-1 text-xs text-slate-500">
+                    Kapalıyken yalnızca senin istediğin hatırlatmalar gelir.
+                  </p>
+                  <button onClick={handleDisable} disabled={busy} className="mt-3 text-xs font-semibold text-rose-600">
+                    Bildirimleri tamamen kapat
+                  </button>
+                </>
+              ) : (
+                <>
+                  <p>Boşalınca ve dolunca telefonuna haber gelsin.</p>
+                  <button onClick={handleEnableAll} disabled={busy} className="mt-3 h-11 w-full rounded-xl bg-indigo-600 font-bold text-white">
+                    Bildirimleri aç
+                  </button>
+                </>
+              )}
+            </div>
+          )}
+        </header>
+
+        <section className="flex flex-1 flex-col items-center justify-center px-6 py-6 text-center text-white">
+          <div className="flex h-48 w-48 items-center justify-center rounded-full bg-white/15 ring-8 ring-white/10">
+            <Mascot busy={!isAvailable} className={`h-32 ${isAvailable ? "" : "animate-pulse"}`} />
           </div>
-          <h2 className="mb-1 text-3xl font-black text-white">{isAvailable ? "Müsait" : "Dolu"}</h2>
-          <p className="text-sm font-medium text-white/90">{joke}</p>
+          <h2 className="mt-6 text-6xl font-black tracking-tight" aria-live="polite">
+            {isAvailable ? "Müsait" : isMine ? "İçeridesin" : "Dolu"}
+          </h2>
+          <p className="mt-2 text-base font-medium text-white/90">{joke}</p>
 
           {!isAvailable && status && (
-            <div className="mt-5 space-y-1.5">
-              <p className="text-lg font-bold text-white">👤 {status.currentUserName}</p>
-              <p className="font-mono text-2xl font-black text-white">{formatElapsed(elapsedSeconds)}</p>
-              {estimatedRemainingMinutes !== null && (
-                <p className="text-xs font-medium text-white/80">
-                  {estimatedRemainingMinutes > 0
-                    ? `≈ ${estimatedRemainingMinutes} dk sonra boşalabilir (ortalamaya göre)`
-                    : "Ortalamadan uzun sürüyor, her an bitebilir"}
+            <div className="mt-5">
+              <p className="font-mono text-4xl font-black tabular-nums">{formatElapsed(elapsedSeconds)}</p>
+              {!isMine && (
+                <p className="mt-1 text-sm font-semibold">
+                  {status.currentUserName}
+                  {remainingMinutes !== null && remainingMinutes > 0 && ` · yaklaşık ${remainingMinutes} dk kaldı`}
                 </p>
               )}
             </div>
           )}
-        </div>
+        </section>
 
-        {isAvailable ? (
-          <div className="space-y-3">
-            <input
-              value={userName}
-              onChange={(e) => setUserName(e.target.value)}
-              placeholder="İsmin (opsiyonel)"
-              className="h-12 w-full rounded-2xl border-2 border-slate-200 px-4 text-slate-900 outline-none focus:border-indigo-400"
-            />
-            <button
-              onClick={handleEnter}
-              disabled={busy}
-              className="h-12 w-full rounded-2xl bg-gradient-to-r from-indigo-500 to-purple-600 font-bold text-white shadow-lg transition hover:from-indigo-600 hover:to-purple-700 active:scale-[0.98] disabled:opacity-50"
-            >
-              {busy ? "İşleniyor…" : "Giriş Yap"}
-            </button>
-          </div>
-        ) : (
-          <div className="space-y-3">
-            <button
-              onClick={handleExit}
-              disabled={busy}
-              className="h-12 w-full rounded-2xl bg-gradient-to-r from-rose-500 to-orange-500 font-bold text-white shadow-lg transition hover:from-rose-600 hover:to-orange-600 active:scale-[0.98] disabled:opacity-50"
-            >
-              {busy ? "İşleniyor…" : "Çıkış Yap"}
-            </button>
+        <section className="rounded-t-[2rem] bg-white p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] text-slate-700 shadow-2xl">
+          <InstallPromptBanner />
 
-            <div className="rounded-2xl border-2 border-dashed border-slate-200 p-3">
-              <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-400">
-                Bekleme sırası {queue.length > 0 && `· ${queue.length} kişi`}
-              </p>
-              {queue.length > 0 && (
-                <ul className="mb-2 space-y-1">
-                  {queue.map((q, i) => (
-                    <li
-                      key={q._id}
-                      className="flex items-center justify-between text-sm text-slate-700"
-                    >
-                      <span>
-                        {i + 1}. {q.userName}
-                      </span>
-                      <button
-                        onClick={() => handleLeaveQueue(q._id)}
-                        className="text-xs text-slate-400 hover:text-rose-500"
-                      >
-                        çık
-                      </button>
-                    </li>
+          {isAvailable && (
+            <div className="space-y-3">
+              <input
+                value={userName}
+                onChange={(e) => setUserName(e.target.value)}
+                placeholder="İsmin (bir kere yaz, hatırlarım)"
+                aria-label="İsmin"
+                autoComplete="given-name"
+                enterKeyHint="go"
+                onKeyDown={(e) => e.key === "Enter" && !busy && handleEnter()}
+                className="h-12 w-full rounded-2xl border-2 border-slate-200 px-4 text-slate-900 outline-none focus:border-indigo-400"
+              />
+              <button onClick={handleEnter} disabled={busy} className={`${PRIMARY} bg-indigo-600 text-white`}>
+                {busy ? "İşleniyor…" : "Giriyorum"}
+              </button>
+            </div>
+          )}
+
+          {isMine && (
+            <div className="space-y-4">
+              <button onClick={handleExit} disabled={busy} className={`${PRIMARY} bg-emerald-600 text-white`}>
+                {busy ? "İşleniyor…" : "Çıktım"}
+              </button>
+              <div>
+                <p className="mb-2 text-center text-sm font-semibold text-slate-500">
+                  {reminderLeft ? `Yaklaşık ${reminderLeft} dk sonra hatırlatacağım` : "Çıkışı unutma, hatırlatayım mı?"}
+                </p>
+                <div className="flex gap-2">
+                  {REMINDER_CHOICES.map((m) => (
+                    <button key={m} onClick={() => handleReminder(m)} disabled={busy} className="h-11 flex-1 rounded-xl bg-slate-100 font-bold hover:bg-slate-200">
+                      {m} dk
+                    </button>
                   ))}
-                </ul>
+                  {reminderLeft !== null && (
+                    <button onClick={() => handleReminder(0)} disabled={busy} className="h-11 rounded-xl px-3 text-sm font-semibold text-rose-600">
+                      İptal
+                    </button>
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {!isAvailable && !isMine && (
+            <div className="space-y-3">
+              {myEntry ? (
+                <button onClick={() => leaveQueueMutation({ id: myEntry._id })} className={`${PRIMARY} bg-slate-100 text-slate-700`}>
+                  Haber vereceğim ✓ (vazgeç)
+                </button>
+              ) : (
+                <>
+                  <input
+                    value={userName}
+                    onChange={(e) => setUserName(e.target.value)}
+                    placeholder="İsmin (sırada görünsün)"
+                    aria-label="İsmin"
+                    autoComplete="given-name"
+                    className="h-12 w-full rounded-2xl border-2 border-slate-200 px-4 text-slate-900 outline-none focus:border-indigo-400"
+                  />
+                  <button onClick={handleNotifyWhenFree} disabled={busy} className={`${PRIMARY} bg-indigo-600 text-white`}>
+                    🔔 Boşalınca haber ver
+                  </button>
+                </>
               )}
-              <div className="flex gap-2">
-                <input
-                  value={userName}
-                  onChange={(e) => setUserName(e.target.value)}
-                  placeholder="İsmin"
-                  className="h-10 flex-1 rounded-xl border-2 border-slate-200 px-3 text-sm text-slate-900 outline-none focus:border-indigo-400"
-                />
-                <button
-                  onClick={handleJoinQueue}
-                  disabled={busy}
-                  className="h-10 rounded-xl bg-slate-800 px-4 text-sm font-semibold text-white hover:bg-slate-700 active:scale-[0.98] disabled:opacity-50"
-                >
-                  Sıraya gir
+              {queue.length > 0 && (
+                <p className="text-center text-sm text-slate-500">
+                  Sırada: {queue.map((q) => q.userName).join(", ")}
+                </p>
+              )}
+              <div className="flex justify-center gap-6 text-sm text-slate-500 underline underline-offset-2">
+                <button onClick={handleExit} disabled={busy} className="py-2">
+                  İçerideki bendim, çıktım
+                </button>
+                <button onClick={handleForceReset} disabled={busy} className="py-2">
+                  Kimse yok, boşalt
                 </button>
               </div>
             </div>
-
-            <button
-              onClick={handleForceReset}
-              disabled={busy}
-              className="w-full text-center text-xs text-slate-400 underline-offset-2 hover:text-rose-500 hover:underline"
-            >
-              Takıldı mı? Elle sıfırla
-            </button>
-          </div>
-        )}
-
-        <p className="mt-5 text-center text-xs text-slate-400">
-          Son güncelleme: {status ? new Date(status.lastUpdated).toLocaleTimeString("tr-TR") : "—"}
-        </p>
+          )}
+        </section>
       </div>
 
       {toast && <Toast message={toast.message} tone={toast.tone} />}

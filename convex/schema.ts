@@ -9,6 +9,8 @@ export default defineSchema({
     nudgedAt: v.optional(v.number()),
     occupantSubscriptionId: v.optional(v.id("pushSubscriptions")),
     currentLogId: v.optional(v.id("usageLogs")),
+    remindAt: v.optional(v.number()),
+    reminderJobId: v.optional(v.id("_scheduled_functions")),
     lastUpdated: v.number(),
   }),
 
@@ -25,6 +27,8 @@ export default defineSchema({
     p256dh: v.string(),
     auth: v.string(),
     userName: v.optional(v.string()),
+    /** false: yalnızca istediği hatırlatmaları alır. Boş: her değişiklikte bildirim. */
+    notifyAll: v.optional(v.boolean()),
   }).index("by_endpoint", ["endpoint"]),
 
   waitingQueue: defineTable({
