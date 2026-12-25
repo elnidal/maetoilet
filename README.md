@@ -12,6 +12,8 @@ girdiğinde/çıktığında herkese **push bildirimi** gönderen, telefonun ana 
 - **30 dakika sonra otomatik sıfırlama** — biri çıkışı yapmayı unutursa.
 - **Bekleme sırası** — dolu iken sıraya gir, boşalınca öncelikli bildirim al.
 - **Şakacı liderlik tablosu** (`/istatistik`) — en uzun kalan, en çok giren.
+- **Kelime oyunu: Hem de** — içerideyken ya da beklerken oynanır (`public/oyun`). Sırada biri
+  varsa içeridekini uyarır; içeride yalnız günün zinciri açılır.
 - **PWA** — Android ve iOS'ta "Ana Ekrana Ekle" ile gerçek bir uygulama gibi açılır.
 
 ## Teknoloji

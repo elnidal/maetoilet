@@ -10,6 +10,7 @@ import { getExistingSubscription, isPushSupported, requestPushSubscription } fro
 import { averageDurationMinutes } from "@/lib/stats"
 import { BellIcon, ChartIcon } from "@/components/icons"
 import { Mascot } from "@/components/Mascot"
+import { Game } from "@/components/Game"
 import { Bubbles } from "@/components/Bubbles"
 import { Wall } from "@/components/Wall"
 import { QuietBoundary } from "@/components/QuietBoundary"
@@ -94,6 +95,7 @@ export function ToiletApp() {
   const [userName, setUserName] = useState(() => readStored(NAME_KEY))
   const [myVisit, setMyVisit] = useState(() => readStored(VISIT_KEY))
   const [busy, setBusy] = useState(false)
+  const [gameOpen, setGameOpen] = useState<"inside" | "waiting" | "free" | null>(null)
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [now, setNow] = useState<number | null>(null)
   const [browserSub, setBrowserSub] = useState<PushSubscription | null>(null)
@@ -302,6 +304,19 @@ export function ToiletApp() {
   const reminderLeft =
     status?.remindAt && now ? Math.max(1, Math.ceil((status.remindAt - now) / 60000)) : null
 
+  // Sırada bekleyen varken içeridekini, boşalınca bekleyeni oyundan kaldırır.
+  // Sıra boşalınca silindiği için bekleyen, oyunu açtığı andaki durumdan anlaşılır.
+  const freedWhilePlaying = gameOpen === "waiting" && isAvailable
+  const gameMessage = isMine
+    ? queue.length > 0
+      ? "Dışarıda bekleyen var, zinciri bağla!"
+      : `İçeridesin, ${formatElapsed(elapsedSeconds)}`
+    : isAvailable
+      ? freedWhilePlaying
+        ? "Boşaldı, hadi koş!"
+        : "Tuvalet müsait"
+      : `Dolu, ${formatElapsed(elapsedSeconds)}`
+
   return (
     <main
       key="app"
@@ -475,9 +490,25 @@ export function ToiletApp() {
             </div>
           )}
 
+          <button
+            onClick={() => setGameOpen(isMine ? "inside" : isAvailable ? "free" : "waiting")}
+            className="mt-3 h-12 w-full rounded-2xl bg-amber-300 font-bold text-slate-900 transition active:scale-[0.98]"
+          >
+            {isMine ? "Hazır oturmuşken bir zincir?" : isAvailable ? "Kelime oyunu: Hem de" : "Beklerken bir zincir?"}
+          </button>
+
           <InstallSection />
         </section>
       </div>
+
+      {gameOpen && (
+        <Game
+          inside={gameOpen === "inside"}
+          message={gameMessage}
+          urgent={isMine ? queue.length > 0 : freedWhilePlaying}
+          onClose={() => setGameOpen(null)}
+        />
+      )}
 
       {toast && <Toast message={toast.message} tone={toast.tone} />}
     </main>

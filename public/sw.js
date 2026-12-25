@@ -1,5 +1,5 @@
-const CACHE_NAME = "mae-tuvalet-v1"
-const SHELL_URLS = ["/", "/manifest.webmanifest"]
+const CACHE_NAME = "mae-tuvalet-v2"
+const SHELL_URLS = ["/", "/manifest.webmanifest", "/oyun/index.html", "/oyun/oyun.js", "/oyun/sozluk.js"]
 
 self.addEventListener("install", (event) => {
   self.skipWaiting()

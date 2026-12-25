@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#17130F">
+<title>Hem de</title>
+<style>
+:root { --murekkep: #17130F; }
+* { box-sizing: border-box; margin: 0; }
+[hidden] { display: none !important; }
+body { background: var(--murekkep); color: var(--murekkep); min-height: 100dvh;
+  font: 600 17px/1.4 "Avenir Next", "Segoe UI", Roboto, sans-serif; -webkit-text-size-adjust: 100%; }
+main { max-width: 640px; margin: 0 auto; }
+button, input { font: inherit; color: inherit; }
+button { cursor: pointer; border: 0; border-radius: 12px; min-height: 52px; padding: 8px 20px; font-weight: 800; touch-action: manipulation; }
+:focus-visible { outline: 3px solid var(--murekkep); outline-offset: 2px; }
+.koyu { background: var(--murekkep); color: #fff; }
+.koyu:focus-visible { outline-color: #fff; outline-offset: -6px; }
+.cizgili { background: none; box-shadow: inset 0 0 0 2.5px var(--murekkep); }
+.c0 { --z: #FFC928; } .c1 { --z: #FF8F7A; } .c2 { --z: #7CC4FF; } .c3 { --z: #6FD68B; }
+.c4 { --z: #FFA3CC; } .c5 { --z: #C3B0FF; } .c6 { --z: #FFA24D; } .c7 { --z: #7FE3D4; }
+
+/* Zincir: her halka bir renk şeridi */
+.serit { list-style: none; padding: 0; }
+.serit li { background: var(--z); display: flex; justify-content: space-between; align-items: baseline; gap: 16px; padding: 9px 20px; }
+.serit b { font-weight: 800; font-size: 20px; text-align: right; }
+.serit small { font-size: 15px; font-weight: 700; white-space: nowrap; }
+#gecmis li:first-child { animation: in .28s cubic-bezier(.2,.8,.2,1); }
+@keyframes in { from { transform: translateY(-100%); } }
+
+.kapak { background: var(--z); padding: 28px 20px 22px; }
+h1 { font-size: clamp(76px, 24vw, 150px); line-height: .86; font-weight: 800; letter-spacing: -.055em; }
+.alt { padding: 22px 20px 30px; background: #fff; }
+.alt p + p { margin-top: 8px; }
+.dugmeler { display: grid; gap: 10px; margin: 0 0 22px; }
+.dugmeler .koyu { min-height: 64px; font-size: 21px; }
+.durum { font-weight: 700; margin-top: 16px; }
+
+/* Şimdiki halka: arka plan süreyle birlikte boşalır */
+#simdi { padding: 10px 20px 14px; position: relative; z-index: 1; overflow: hidden; background: color-mix(in srgb, var(--z) 38%, #fff); }
+#simdi::before { content: ""; position: absolute; inset: 0; background: var(--z); transform: scaleX(var(--kalan, 1)); transform-origin: left; }
+#simdi > * { position: relative; }
+.ust { display: flex; justify-content: space-between; align-items: center; gap: 12px; font-weight: 800; }
+.ust button { min-height: 44px; padding: 0; min-width: 60px; background: none; text-align: left; }
+#sn { font-variant-numeric: tabular-nums; min-width: 60px; text-align: right; }
+.soru { margin: 4px 0 14px; min-height: 104px; display: flex; flex-direction: column; justify-content: flex-end; }
+.soru h2 { font-size: clamp(34px, 9.4vw, 58px); line-height: 1; font-weight: 800; letter-spacing: -.035em; text-wrap: balance; }
+.soru.yeni h2 { animation: gel .3s cubic-bezier(.2,.8,.2,1); }
+@keyframes gel { from { transform: translateX(40px); opacity: 0; } }
+form { display: flex; gap: 8px; }
+form input { flex: 1; min-width: 0; height: 58px; border: 0; border-radius: 12px; padding: 0 16px; background: #fff; font-size: 22px; font-weight: 700; }
+form input::placeholder { color: #6A645E; }
+form.sars { animation: sars .28s; }
+@keyframes sars { 25% { transform: translateX(-8px); } 75% { transform: translateX(8px); } }
+.haber { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; min-height: 60px; padding-top: 8px; }
+.haber p { flex: 1 1 110px; }
+.haber button { flex: none; min-height: 48px; padding: 0 13px; font-size: 16px; }
+.haber:has(#itiraz:not([hidden])) p { flex-basis: 100%; }
+#bagla { font-variant-numeric: tabular-nums; }
+
+.skor { font-size: clamp(96px, 32vw, 190px); line-height: .84; font-weight: 800; letter-spacing: -.06em; margin: 14px 0 12px; }
+@media (min-width: 700px) { main { padding: 32px 0; } }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
+</style>
+</head>
+<body>
+<main>
+  <section id="giris">
+    <div class="kapak c0"><h1>Hem&nbsp;de</h1></div>
+    <ol class="serit" aria-label="Örnek zincir">
+      <li class="c1">kırmızı <b>gül</b></li>
+      <li class="c2">hem de yenir <b>biber</b></li>
+      <li class="c3">hem de yuvarlak <b>domates</b></li>
+      <li class="c4">hem de ağaçta yetişir <b>…</b></li>
+    </ol>
+    <div class="alt">
+      <div class="dugmeler">
+        <button class="koyu" id="gunluk" type="button"></button>
+        <button class="cizgili" id="serbest" type="button">Serbest zincir</button>
+      </div>
+      <p>Her halkada yeni bir özellik eklenir. 30 saniyede hepsine uyan yeni bir kelime bul.</p>
+      <p>Zincir koparsa puanın yarısı gider. Yeni özelliği gözün yemezse ilk 8 saniyede zinciri bağla, puanın sende kalsın.</p>
+      <p>Haksızlığa uğrarsan 2 itiraz hakkın var.</p>
+      <p class="durum" id="durum"></p>
+    </div>
+  </section>
+
+  <section id="oyun" hidden>
+    <div id="simdi">
+      <div class="ust"><button id="birak" type="button">Bırak</button><span id="puan"></span><span id="sn"></span></div>
+      <div class="soru" id="soru"><p id="onek"></p><h2 id="ozellik"></h2><p id="not"></p></div>
+      <form id="form" autocomplete="off">
+        <input id="girdi" aria-label="Cevabın" placeholder="Bir kelime" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="send" maxlength="30">
+        <button class="koyu">Söyle</button>
+      </form>
+      <div class="haber"><p id="haber" role="status"></p>
+        <button class="cizgili" id="itiraz" type="button" hidden></button>
+        <button class="cizgili" id="bagla" type="button" hidden></button></div>
+    </div>
+    <ol class="serit" id="gecmis" aria-label="Zincirin"></ol>
+  </section>
+
+  <section id="son" hidden>
+    <div class="kapak" id="sonKapak"><p id="sonBaslik"></p><p class="skor" id="skor"></p><p id="sonYazi"></p></div>
+    <ol class="serit" id="sonSerit"></ol>
+    <div class="alt">
+      <div class="dugmeler">
+        <button class="koyu" id="yeni" type="button">Yeni zincir</button>
+        <button class="cizgili" id="paylas" type="button">Sonucu kopyala</button>
+        <button class="cizgili" id="anasayfa" type="button">Başa dön</button>
+      </div>
+      <p id="olurdu"></p>
+    </div>
+  </section>
+</main>
+<script src="sozluk.js"></script>
+<script src="oyun.js"></script>
+<script>
+const $ = (id) => document.getElementById(id);
+const SURE = 30, CEZA = 5, BAGLA = 8, ITIRAZ = 2;
+const KARE = ["🟨", "🟥", "🟦", "🟩", "🟪", "🟪", "🟧", "🟦"];
+const oku = (k, v) => { try { return JSON.parse(localStorage.getItem("hemde2-" + k)) ?? v; } catch { return v; } };
+const yaz = (k, v) => { try { localStorage.setItem("hemde2-" + k, JSON.stringify(v)); } catch {} };
+const gunKodu = (d = new Date()) => `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
+const dun = () => { const d = new Date(); d.setDate(d.getDate() - 1); return gunKodu(d); };
+/* Taharet içinde: #icerde ile açılırsa yalnız günün zinciri oynanır, içeride kalma uzamasın */
+const ICERDE = location.hash === "#icerde";
+const HAM = sozlukYap(SOZLUK);   // zincir hep bundan üretilir, herkese aynı çıksın
+let sozluk, o = null, sonuc = null, saat = 0, ses = null;
+
+/* Kabul edilen itirazlar öğrenilir: kelime bir daha reddedilmez */
+function sozlukHazirla(gun) {
+  sozluk = sozlukYap(SOZLUK);
+  if (gun) return; // günün zincirinde herkes aynı sözlükle oynar
+  for (const [k, kodlar] of Object.entries(oku("ogrenilen", {}))) {
+    const s = sade(k);
+    if (!sozluk.has(s)) sozluk.set(s, { kelime: k, ad: ad(k), puan: 1, kodlar: new Set() });
+    kodlar.forEach((x) => sozluk.get(s).kodlar.add(x));
+  }
+}
+
+function goster(id) { for (const s of ["giris", "oyun", "son"]) $(s).hidden = s !== id; scrollTo(0, 0); }
+function renk(e, n) { e.className = "kapak c" + (n % 8); }
+function serit(halkalar) {
+  return halkalar.map((h, i) => {
+    const li = document.createElement("li"), sol = document.createElement("span"), b = document.createElement("b"), p = document.createElement("small");
+    li.className = "c" + (i % 8);
+    sol.textContent = (i ? "hem de " : "") + h.yazi;
+    b.textContent = h.kelime || "koptu"; p.textContent = h.kelime ? ` +${h.puan}${h.itiraz ? " itirazla" : ""}` : "";
+    b.append(" ", p); li.append(sol, b);
+    return li;
+  });
+}
+
+function nota(n, kotu) {
+  try {
+    ses ||= new AudioContext(); if (ses.state === "suspended") ses.resume();
+    const t = ses.currentTime, os = ses.createOscillator(), g = ses.createGain();
+    os.type = kotu ? "square" : "triangle";
+    os.frequency.value = kotu ? 130 : 330 * 2 ** ([0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24, 26][Math.min(n, 11)] / 12);
+    g.gain.setValueAtTime(kotu ? 0.04 : 0.14, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.28);
+    os.connect(g).connect(ses.destination); os.start(t); os.stop(t + 0.3);
+  } catch {}
+}
+
+/* ---- Giriş ---- */
+function giris() {
+  const g = oku("gunluk", null), oynandi = g && g.gun === gunKodu();
+  const rekor = oku("rekor", 0), seri = oku("seri", { gun: "", n: 0 });
+  $("gunluk").textContent = oynandi ? "Bugünkü sonucun" : "Günün zinciri";
+  const parca = [];
+  if (oynandi) parca.push("Yarın yeni zincir var.");
+  if (seri.n > 1 && (seri.gun === gunKodu() || seri.gun === dun())) parca.push(`${seri.n} gündür oynuyorsun.`);
+  if (rekor) parca.push(`Rekorun ${rekor} puan.`);
+  $("durum").textContent = parca.join(" ");
+  $("serbest").hidden = ICERDE;
+  goster("giris");
+}
+$("gunluk").onclick = () => {
+  const g = oku("gunluk", null);
+  if (g && g.gun === gunKodu()) { sonuc = g; bitisCiz(); } else basla(gunKodu());
+};
+$("serbest").onclick = $("yeni").onclick = () => basla(null);
+$("anasayfa").onclick = giris;
+
+/* ---- Oyun ---- */
+function basla(gun) {
+  sozlukHazirla(gun); haber("");
+  o = { gun, zincir: zincirUret(HAM, gun || String(Math.random())), halkalar: [], puan: 0, itiraz: ITIRAZ, kullanilan: new Set(), bekleyen: null, reddedilen: new Set(), mola: 60000 };
+  if (gun) {
+    const s = oku("seri", { gun: "", n: 0 });
+    yaz("seri", { gun, n: s.gun === dun() ? s.n + 1 : 1 });
+  }
+  kaydet("koptu"); goster("oyun"); halkaCiz();
+}
+
+/* Günlük zincir tek haktır: sayfa kapanırsa o ana kadarki hali sayılır */
+function kaydet(durum, bitti) {
+  const kesik = durum === "koptu" ? Math.floor(o.puan / 2) : o.puan;
+  sonuc = { gun: o.gun, durum, tam: o.puan, puan: kesik, halkalar: [...o.halkalar], olurdu: [] };
+  if (durum === "koptu") {
+    const oz = o.zincir.slice(0, o.halkalar.length + 1);
+    sonuc.halkalar.push({ yazi: oz.at(-1).yazi });
+    if (bitti) sonuc.olurdu = uyanlar(sozluk, oz).filter((k) => !o.kullanilan.has(sade(k.kelime))).sort((a, b) => a.puan - b.puan).slice(0, 4).map((k) => k.kelime);
+  }
+  if (o.gun) yaz("gunluk", sonuc);
+}
+
+function halkaCiz() {
+  const n = o.halkalar.length, oz = o.zincir[n];
+  $("simdi").className = "c" + (n % 8);
+  $("puan").textContent = `${o.puan} puan`;
+  $("onek").textContent = n ? "hem de" : "Bir şey söyle:";
+  $("ozellik").textContent = oz.yazi; $("not").textContent = oz.not || "";
+  const s = $("soru"); s.classList.remove("yeni"); void s.offsetWidth; s.classList.add("yeni");
+  $("gecmis").replaceChildren(...serit(o.halkalar).reverse());
+  $("girdi").value = ""; $("girdi").focus({ preventScroll: true });
+  o.bekleyen = null; o.reddedilen.clear(); $("itiraz").hidden = true;
+  o.bitis = performance.now() + SURE * 1000; o.baglaBitis = n ? performance.now() + BAGLA * 1000 : 0;
+  calis();
+}
+
+function calis() { clearInterval(saat); saat = setInterval(tik, 100); tik(); }
+function tik() {
+  const t = performance.now(), k = Math.max(0, (o.bitis - t) / 1000), b = Math.ceil((o.baglaBitis - t) / 1000);
+  $("simdi").style.setProperty("--kalan", k / SURE);
+  $("sn").textContent = `${Math.ceil(k)} sn`;
+  $("bagla").hidden = b <= 0;
+  $("bagla").textContent = `Bağla, ${o.puan} puanı al (${b})`;
+  if (k <= 0) bitir("koptu");
+}
+
+function haber(m) { $("haber").textContent = m; }
+function olmadi(m, ceza, itirazli) {
+  nota(0, true); if (navigator.vibrate) navigator.vibrate(60);
+  const f = $("form"); f.classList.remove("sars"); void f.offsetWidth; f.classList.add("sars");
+  // İtiraz edilebilecekse ceza süreyi bitirmez, düğmeye basacak 3 saniye kalır
+  if (ceza) o.bitis = Math.max(o.bitis - CEZA * 1000, itirazli ? Math.min(o.bitis, performance.now() + 3000) : 0);
+  haber(m + (ceza ? ` ${CEZA} saniye gitti.` : ""));
+}
+
+$("form").onsubmit = (e) => {
+  e.preventDefault();
+  if (!o) return;
+  const girdi = $("girdi").value;
+  if (o.bekleyen?.tur === "yazim" && o.bekleyen.girdi === girdi) return kabul(o.bekleyen.kayit);
+  o.bekleyen = null; $("itiraz").hidden = true;
+  const c = hakem(sozluk, girdi, o.zincir.slice(0, o.halkalar.length + 1), o.kullanilan);
+  if (c.sonuc === "bos") return;
+  if (c.sonuc === "dogru") return kabul(c.kayit);
+  $("girdi").select();
+  if (c.sonuc === "tekrar") return olmadi("Bu kelimeyi kullandın.");
+  if (c.sonuc === "akraba") return olmadi("Bunun yakın akrabasını kullandın.");
+  if (c.sonuc === "yazim") {
+    o.bekleyen = { tur: "yazim", kayit: c.kayit, girdi };
+    $("itiraz").textContent = `Evet, ${c.kayit.kelime}`; $("itiraz").hidden = false;
+    return haber(`“${c.kayit.kelime}” mi demek istedin?`);
+  }
+  const ilk = !o.reddedilen.has(sade(girdi)); o.reddedilen.add(sade(girdi));
+  if (c.sonuc === "harf") return olmadi(c.ozellik.red, ilk);
+  if (o.itiraz) {
+    o.bekleyen = { tur: "itiraz", kayit: c.kayit };
+    $("itiraz").textContent = `İtiraz et (${o.itiraz})`; $("itiraz").hidden = false;
+  }
+  if (c.sonuc === "bilinmiyor") return olmadi(o.itiraz ? "Bu kelimeyi bilmiyorum. Uyduğuna eminsen itiraz et." : "Bu kelimeyi bilmiyorum, itiraz hakkın da bitti.", false);
+  olmadi(`“${c.kayit.kelime}” ${soru(c.ozellik)}? ${c.ozellik.red}`, ilk, o.itiraz > 0);
+};
+
+$("itiraz").onclick = () => {
+  const b = o?.bekleyen;
+  if (!b) return;
+  if (b.tur === "yazim") return kabul(b.kayit);
+  o.itiraz--;
+  const og = oku("ogrenilen", {}), kodlar = o.zincir.slice(0, o.halkalar.length + 1).filter((x) => !x.kural).map((x) => x.kod);
+  og[b.kayit.kelime] = [...new Set([...(Object.hasOwn(og, b.kayit.kelime) ? og[b.kayit.kelime] : []), ...kodlar])];
+  yaz("ogrenilen", og); sozlukHazirla(o.gun);
+  kabul(b.kayit, true);
+};
+
+function kabul(kayit, itirazla) {
+  const n = o.halkalar.length + 1, carpan = itirazla ? 1 : kayit.puan, puan = itirazla ? 1 : n * carpan;
+  o.halkalar.push({ yazi: o.zincir[n - 1].yazi, kelime: kayit.kelime, puan, itiraz: !!itirazla });
+  o.kullanilan.add(sade(kayit.kelime)); o.puan += puan; nota(n - 1);
+  if (n === o.zincir.length) return bitir("tukendi");
+  haber(itirazla ? "Peki, sen öyle diyorsan." : ["", "Oldu.", "Güzel, iki katı.", "Kimsenin aklına gelmez, üç katı!"][carpan]);
+  kaydet("koptu"); halkaCiz();
+}
+
+$("bagla").onclick = () => bitir("baglandi");
+$("birak").onclick = () => bitir("koptu");
+
+function bitir(durum) {
+  clearInterval(saat);
+  if (durum === "koptu") nota(0, true);
+  kaydet(durum, true);
+  sonuc.rekor = sonuc.puan > oku("rekor", 0);
+  if (sonuc.rekor) yaz("rekor", sonuc.puan);
+  o = null; bitisCiz();
+}
+
+/* ---- Bitiş ---- */
+const halkaSayisi = () => sonuc.halkalar.filter((h) => h.kelime).length;
+function bitisCiz() {
+  const n = halkaSayisi();
+  renk($("sonKapak"), sonuc.halkalar.length);
+  $("sonBaslik").textContent = { koptu: `Zincir ${n + 1}. halkada koptu.`, baglandi: `${n} halkada bağladın.`, tukendi: `${n} halka! Zinciri tükettin.` }[sonuc.durum];
+  $("skor").textContent = sonuc.puan;
+  $("sonYazi").textContent = (sonuc.durum === "koptu" && sonuc.tam ? `${sonuc.tam} puanın yarısı gitti.` : "puan.") + (sonuc.rekor ? " Yeni rekor!" : "");
+  $("sonSerit").replaceChildren(...serit(sonuc.halkalar));
+  $("olurdu").textContent = sonuc.olurdu.length ? `Son halkada şunlar olurdu: ${sonuc.olurdu.join(", ")}.` : "";
+  $("yeni").hidden = ICERDE;
+  $("yeni").textContent = sonuc.gun ? "Serbest zincir oyna" : "Yeni zincir";
+  $("paylas").textContent = "Sonucu kopyala";
+  goster("son");
+}
+$("paylas").onclick = async () => {
+  const n = halkaSayisi();
+  const ad = sonuc.gun ? sonuc.gun.split("-").reverse().join(".") : "serbest";
+  const metin = `Hem de, ${ad}\n${KARE.concat(KARE).slice(0, n).join("")}${sonuc.durum === "koptu" ? "💥" : "🔗"}\n${n} halka, ${sonuc.puan} puan`;
+  let oldu = false;
+  try { await navigator.clipboard.writeText(metin); oldu = true; } catch {
+    const t = document.createElement("textarea"); t.value = metin; document.body.append(t); t.select(); oldu = document.execCommand("copy"); t.remove();
+  }
+  $("paylas").textContent = oldu ? "Kopyalandı" : "Kopyalanamadı";
+};
+
+/* Telefon kilitlenince ya da başka sekmeye geçince süre durur; zincir başına en çok bir dakika */
+let gizlendi = 0;
+document.addEventListener("visibilitychange", () => {
+  if (!o) return;
+  if (document.hidden) { gizlendi = performance.now(); clearInterval(saat); }
+  else if (gizlendi) { const f = Math.min(performance.now() - gizlendi, o.mola); o.mola -= f; gizlendi = 0; o.bitis += f; if (o.baglaBitis) o.baglaBitis += f; calis(); }
+});
+giris();
+</script>
+</body>
+</html>
