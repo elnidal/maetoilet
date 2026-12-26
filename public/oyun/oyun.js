@@ -1,6 +1,6 @@
 /* Oyunun beyni: özellikler, zincir üretimi, hakem. Ekran kodu index.html'de, kelimeler sozluk.js'de. */
 
-const kucuk = (s) => s.toLocaleLowerCase("tr").trim().replace(/\s+/g, " ");
+const kucuk = (s) => s.replace(/İ/g, "i").replace(/I/g, "ı").toLowerCase().trim().replace(/\s+/g, " ");
 const harfler = (s) => kucuk(s).replace(/[âîû]/g, (h) => ({ â: "a", î: "i", û: "u" })[h]).replace(/[^a-zçğıöşü]/g, "");
 const ESLER = { ç: "c", ğ: "g", ı: "i", ö: "o", ş: "s", ü: "u" };
 /* Türkçe klavyesi olmayanlar da oynayabilsin: "visne" = "vişne" */
@@ -169,7 +169,7 @@ function hakem(sozluk, girdi, ozellikler, kullanilan) {
   const bak = kayit || { kelime: kucuk(girdi), puan: 1, kodlar: new Set() };
   if (!kayit && s.length >= 5)
     for (const [k, v] of sozluk)
-      if (k.length >= 5 && uzaklik(s, k) === 1 && !kullanilan.has(k) && ozellikler.every((o) => uyar(v, o))) return { sonuc: "yazim", kayit: v };
+      if (k.length >= 5 && uzaklik(s, k) === 1 && !kullanilan.has(k) && ![...kullanilan].some((x) => sozluk.get(x)?.ad === v.ad) && ozellikler.every((o) => uyar(v, o))) return { sonuc: "yazim", kayit: v };
   if (kayit && [...kullanilan].some((k) => sozluk.has(k) && sozluk.get(k).ad === kayit.ad)) return { sonuc: "akraba" };
   const harf = ozellikler.find((o) => o.kural && !uyar(bak, o));
   if (harf) return { sonuc: "harf", kayit: bak, ozellik: harf };

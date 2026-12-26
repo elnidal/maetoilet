@@ -37,6 +37,19 @@ export default defineSchema({
     choice: v.number(),
   }).index("by_day_voter", ["day", "voter"]),
 
+  gameScores: defineTable({
+    day: v.number(),
+    /** Cihaza özgü rastgele kimlik; dışarı verilmez. */
+    player: v.string(),
+    nick: v.string(),
+    points: v.number(),
+    objections: v.number(),
+    ending: v.union(v.literal("koptu"), v.literal("baglandi"), v.literal("tukendi")),
+    words: v.array(v.object({ kelime: v.string(), puan: v.number(), itiraz: v.boolean() })),
+  })
+    .index("by_day_player", ["day", "player"])
+    .index("by_player", ["player"]),
+
   wallNotes: defineTable({
     text: v.string(),
     name: v.optional(v.string()),

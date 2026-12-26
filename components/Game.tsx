@@ -42,7 +42,7 @@ export function Game({ inside, message, urgent, onClose }: Props) {
           Oyunu kapat
         </button>
       </div>
-      <iframe src={src} title="Hem de" allow="clipboard-write; autoplay" className="w-full flex-1 border-0" />
+      <iframe src={src} data-server={process.env.NEXT_PUBLIC_CONVEX_URL} title="Hem de" allow="clipboard-write; autoplay" className="w-full flex-1 border-0" />
     </div>
   )
 }

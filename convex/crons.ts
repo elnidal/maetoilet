@@ -9,4 +9,6 @@ crons.interval("prune wall notes", { hours: 24 }, internal.wall.prune, {})
 
 crons.interval("prune poll votes", { hours: 24 }, internal.poll.prune, {})
 
+crons.interval("prune game scores", { hours: 24 }, internal.scores.prune, {})
+
 export default crons
