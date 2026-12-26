@@ -44,10 +44,14 @@ h1 { font-size: clamp(76px, 24vw, 150px); line-height: .86; font-weight: 800; le
 .ust { display: flex; justify-content: space-between; align-items: center; gap: 12px; font-weight: 800; }
 .ust button { min-height: 44px; padding: 0; min-width: 60px; background: none; text-align: left; }
 #sn { font-variant-numeric: tabular-nums; min-width: 60px; text-align: right; }
-.soru { margin: 4px 0 14px; min-height: 104px; display: flex; flex-direction: column; justify-content: flex-end; }
+.soru { margin: 4px 0 14px; min-height: 84px; display: flex; flex-direction: column; justify-content: flex-end; }
 .soru h2 { font-size: clamp(34px, 9.4vw, 58px); line-height: 1; font-weight: 800; letter-spacing: -.035em; text-wrap: balance; }
 .soru.yeni h2 { animation: gel .3s cubic-bezier(.2,.8,.2,1); }
 @keyframes gel { from { transform: translateX(40px); opacity: 0; } }
+/* Önceki özellikler hep kutunun üstünde: klavye açılınca da görünsün, akılda tutmak gerekmesin */
+.kosullar { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: 5px; margin-top: 2px; }
+.kosullar li { background: var(--z); border: 2px solid var(--murekkep); border-radius: 8px; padding: 2px 8px; font-size: 15px; font-weight: 700; line-height: 1.35; }
+.kosullar li.uymadi { background: var(--murekkep); color: #fff; }
 form { display: flex; gap: 8px; }
 form input { flex: 1; min-width: 0; height: 58px; border: 0; border-radius: 12px; padding: 0 16px; background: #fff; font-size: 22px; font-weight: 700; }
 form input::placeholder { color: #6A645E; }
@@ -89,6 +93,7 @@ form.sars { animation: sars .28s; }
   <section id="oyun" hidden>
     <div id="simdi">
       <div class="ust"><button id="birak" type="button">Bırak</button><span id="puan"></span><span id="sn"></span></div>
+      <ol class="kosullar" id="kosullar" aria-label="Geçerli özellikler"></ol>
       <div class="soru" id="soru"><p id="onek"></p><h2 id="ozellik"></h2><p id="not"></p></div>
       <form id="form" autocomplete="off">
         <input id="girdi" aria-label="Cevabın" placeholder="Bir kelime" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="send" maxlength="30">
@@ -123,6 +128,7 @@ const KARE = ["🟨", "🟥", "🟦", "🟩", "🟪", "🟪", "🟧", "🟦"];
 const oku = (k, v) => { try { return JSON.parse(localStorage.getItem("hemde2-" + k)) ?? v; } catch { return v; } };
 const yaz = (k, v) => { try { localStorage.setItem("hemde2-" + k, JSON.stringify(v)); } catch {} };
 const gunKodu = (d = new Date()) => `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
+const gunNo = (g) => { const [y, a, d] = g.split("-").map(Number); return Date.UTC(y, a - 1, d) / 864e5; };
 const dun = () => { const d = new Date(); d.setDate(d.getDate() - 1); return gunKodu(d); };
 /* Taharet içinde: #icerde ile açılırsa yalnız günün zinciri oynanır, içeride kalma uzamasın */
 const ICERDE = location.hash === "#icerde";
@@ -187,7 +193,7 @@ $("anasayfa").onclick = giris;
 /* ---- Oyun ---- */
 function basla(gun) {
   sozlukHazirla(gun); haber("");
-  o = { gun, zincir: zincirUret(HAM, gun || String(Math.random())), halkalar: [], puan: 0, itiraz: ITIRAZ, kullanilan: new Set(), bekleyen: null, reddedilen: new Set(), mola: 60000 };
+  o = { gun, zincir: zincirUret(HAM, gun || String(Math.random()), gun ? gunNo(gun) : undefined), halkalar: [], puan: 0, itiraz: ITIRAZ, kullanilan: new Set(), bekleyen: null, reddedilen: new Set(), mola: 60000 };
   if (gun) {
     const s = oku("seri", { gun: "", n: 0 });
     yaz("seri", { gun, n: s.gun === dun() ? s.n + 1 : 1 });
@@ -214,6 +220,9 @@ function halkaCiz() {
   $("onek").textContent = n ? "hem de" : "Bir şey söyle:";
   $("ozellik").textContent = oz.yazi; $("not").textContent = oz.not || "";
   const s = $("soru"); s.classList.remove("yeni"); void s.offsetWidth; s.classList.add("yeni");
+  $("kosullar").replaceChildren(...o.zincir.slice(0, n).map((x, i) => {
+    const li = document.createElement("li"); li.className = "c" + (i % 8); li.textContent = x.yazi; return li;
+  }));
   $("gecmis").replaceChildren(...serit(o.halkalar).reverse());
   $("girdi").value = ""; $("girdi").focus({ preventScroll: true });
   o.bekleyen = null; o.reddedilen.clear(); $("itiraz").hidden = true;
@@ -246,6 +255,7 @@ $("form").onsubmit = (e) => {
   const girdi = $("girdi").value;
   if (o.bekleyen?.tur === "yazim" && o.bekleyen.girdi === girdi) return kabul(o.bekleyen.kayit);
   o.bekleyen = null; $("itiraz").hidden = true;
+  $("kosullar").querySelector(".uymadi")?.classList.remove("uymadi");
   const c = hakem(sozluk, girdi, o.zincir.slice(0, o.halkalar.length + 1), o.kullanilan);
   if (c.sonuc === "bos") return;
   if (c.sonuc === "dogru") return kabul(c.kayit);
@@ -257,6 +267,7 @@ $("form").onsubmit = (e) => {
     $("itiraz").textContent = `Evet, ${c.kayit.kelime}`; $("itiraz").hidden = false;
     return haber(`“${c.kayit.kelime}” mi demek istedin?`);
   }
+  if (c.ozellik) $("kosullar").children[o.zincir.indexOf(c.ozellik)]?.classList.add("uymadi");
   const ilk = !o.reddedilen.has(sade(girdi)); o.reddedilen.add(sade(girdi));
   if (c.sonuc === "harf") return olmadi(c.ozellik.red, ilk);
   if (o.itiraz) {
