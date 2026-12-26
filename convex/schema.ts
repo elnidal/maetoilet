@@ -31,6 +31,12 @@ export default defineSchema({
     notifyAll: v.optional(v.boolean()),
   }).index("by_endpoint", ["endpoint"]),
 
+  pollVotes: defineTable({
+    day: v.number(),
+    voter: v.string(),
+    choice: v.number(),
+  }).index("by_day_voter", ["day", "voter"]),
+
   wallNotes: defineTable({
     text: v.string(),
     name: v.optional(v.string()),

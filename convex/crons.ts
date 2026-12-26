@@ -7,4 +7,6 @@ crons.interval("check toilet timers", { minutes: 1 }, internal.toilet.checkTimer
 
 crons.interval("prune wall notes", { hours: 24 }, internal.wall.prune, {})
 
+crons.interval("prune poll votes", { hours: 24 }, internal.poll.prune, {})
+
 export default crons

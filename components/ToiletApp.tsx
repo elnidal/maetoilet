@@ -14,6 +14,7 @@ import { Game } from "@/components/Game"
 import { Bubbles } from "@/components/Bubbles"
 import { Wall } from "@/components/Wall"
 import { QuietBoundary } from "@/components/QuietBoundary"
+import { DailyQuestion } from "@/components/DailyQuestion"
 import { InstallSection } from "@/components/InstallSection"
 import { Toast, type ToastTone } from "@/components/Toast"
 
@@ -496,6 +497,9 @@ export function ToiletApp() {
           >
             {isMine ? "Hazır oturmuşken bir zincir?" : isAvailable ? "Kelime oyunu: Hem de" : "Beklerken bir zincir?"}
           </button>
+          <QuietBoundary>
+            <DailyQuestion />
+          </QuietBoundary>
 
           <InstallSection />
         </section>
