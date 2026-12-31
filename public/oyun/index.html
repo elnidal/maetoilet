@@ -5,6 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#17130F">
 <title>Hem de</title>
+<meta name="description" content="Her halkada bir özellik daha. Hepsine uyan kelimeyi bul.">
+<meta property="og:title" content="Hem de">
+<meta property="og:description" content="Her halkada bir özellik daha. Hepsine uyan kelimeyi bul.">
+<meta property="og:image" content="https://hem-de.vercel.app/simge/simge-512.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="simge/simge-192.png">
+<link rel="apple-touch-icon" href="simge/simge-180.png">
+<meta name="apple-mobile-web-app-title" content="Hem de">
 <style>
 :root { --murekkep: #17130F; }
 * { box-sizing: border-box; margin: 0; }
@@ -64,6 +72,21 @@ form.sars { animation: sars .28s; }
 #bagla { font-variant-numeric: tabular-nums; }
 
 .skor { font-size: clamp(96px, 32vw, 190px); line-height: .84; font-weight: 800; letter-spacing: -.06em; margin: 14px 0 12px; }
+/* Yol ayrımı */
+#yollar { display: grid; gap: 8px; }
+#yollar button { display: flex; justify-content: space-between; align-items: center; gap: 12px; text-align: left; min-height: 62px; padding: 8px 16px; font-size: 20px; line-height: 1.15; }
+#yollar .cizgili { background: #fff; }
+#yollar i { display: block; font-style: normal; font-size: 14px; font-weight: 600; margin-top: 3px; }
+#yollar small { font-size: 15px; font-weight: 700; flex: none; }
+
+/* Kapışma */
+.kapisma { background: #FFC928; border-radius: 14px; padding: 16px; margin-bottom: 22px; }
+.kapisma h2 { font-size: 26px; line-height: 1.1; font-weight: 800; letter-spacing: -.02em; text-wrap: balance; }
+.kapisma button { width: 100%; margin-top: 14px; }
+.taraflar { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 14px; }
+.taraflar div { border-top: 2.5px solid var(--murekkep); padding-top: 8px; overflow-wrap: anywhere; }
+.taraflar b { display: block; font-size: 52px; line-height: 1; font-weight: 800; letter-spacing: -.04em; }
+
 /* Liderlik tablosu */
 #tablo { margin-top: 24px; padding-top: 20px; border-top: 2.5px solid var(--murekkep); }
 #son #tablo { margin: 0 0 24px; padding: 0 0 16px; border-top: 0; border-bottom: 2.5px solid var(--murekkep); }
@@ -94,12 +117,14 @@ form.sars { animation: sars .28s; }
       <li class="c4">hem de ağaçta yetişir <b>…</b></li>
     </ol>
     <div class="alt">
+      <div class="kapisma" id="davet" hidden><h2 id="davetBaslik"></h2><p id="davetYazi"></p><button class="koyu" id="kapis" type="button">Kapışmaya başla</button></div>
       <div class="dugmeler">
         <button class="koyu" id="gunluk" type="button"></button>
         <button class="cizgili" id="serbest" type="button">Serbest zincir</button>
       </div>
       <p>Her halkada yeni bir özellik eklenir. 30 saniyede hepsine uyan yeni bir kelime bul.</p>
       <p>Zincir koparsa puanın yarısı gider. Yeni özelliği gözün yemezse ilk 8 saniyede zinciri bağla, puanın sende kalsın.</p>
+      <p>Çoğu zincirde 4. halkada yol ikiye ayrılır: zor yolu seçip bilirsen o halka iki kat puan.</p>
       <p>Haksızlığa uğrarsan 2 itiraz hakkın var.</p>
       <p class="durum" id="durum"></p>
       <div id="tablo" hidden>
@@ -125,6 +150,10 @@ form.sars { animation: sars .28s; }
       <div class="ust"><button id="birak" type="button">Bırak</button><span id="puan"></span><span id="sn"></span></div>
       <ol class="kosullar" id="kosullar" aria-label="Geçerli özellikler"></ol>
       <div class="soru" id="soru"><p id="onek"></p><h2 id="ozellik"></h2><p id="not"></p></div>
+      <div id="yollar" hidden>
+        <button class="cizgili" id="yolKolay" type="button"><span></span><small>normal puan</small></button>
+        <button class="koyu" id="yolZor" type="button"><span></span><small>iki kat puan</small></button>
+      </div>
       <form id="form" autocomplete="off">
         <input id="girdi" aria-label="Cevabın" placeholder="Bir kelime" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="send" maxlength="30">
         <button class="koyu">Söyle</button>
@@ -140,7 +169,9 @@ form.sars { animation: sars .28s; }
     <div class="kapak" id="sonKapak"><p id="sonBaslik"></p><p class="skor" id="skor"></p><p id="sonYazi"></p></div>
     <ol class="serit" id="sonSerit"></ol>
     <div class="alt">
+      <div class="kapisma" id="karsi" hidden><h2 id="karsiBaslik"></h2><div class="taraflar"><div>Sen<b id="karsiBen"></b><span id="karsiBenAlt"></span></div><div><span id="karsiAd"></span><b id="karsiO"></b><span id="karsiOAlt"></span></div></div><p id="karsiNot"></p></div>
       <div class="dugmeler">
+        <button class="koyu" id="meydan" type="button"></button>
         <button class="koyu" id="yeni" type="button">Yeni zincir</button>
         <button class="cizgili" id="paylas" type="button">Sonucu kopyala</button>
         <button class="cizgili" id="anasayfa" type="button">Başa dön</button>
@@ -183,7 +214,7 @@ function serit(halkalar) {
     const li = document.createElement("li"), sol = document.createElement("span"), b = document.createElement("b"), p = document.createElement("small");
     li.className = "c" + (i % 8);
     sol.textContent = (i ? "hem de " : "") + h.yazi;
-    b.textContent = h.kelime || "koptu"; p.textContent = h.kelime ? ` +${h.puan}${h.itiraz ? " itirazla" : ""}` : "";
+    b.textContent = h.kelime || "koptu"; p.textContent = h.kelime ? ` +${h.puan}${h.itiraz ? " itirazla" : h.zor ? " zor yol" : ""}` : "";
     b.append(" ", p); li.append(sol, b);
     return li;
   });
@@ -210,20 +241,23 @@ function giris() {
   if (seri.n > 1 && (seri.gun === gunKodu() || seri.gun === dun())) parca.push(`${seri.n} gündür oynuyorsun.`);
   if (rekor) parca.push(`Rekorun ${rekor} puan.`);
   $("durum").textContent = parca.join(" ");
-  $("serbest").hidden = ICERDE;
+  $("serbest").hidden = ICERDE; davetCiz();
   goster("giris"); tabloAc();
 }
 $("gunluk").onclick = () => {
   const g = oku("gunluk", null);
-  if (g && g.gun === gunKodu()) { sonuc = g; bitisCiz(); } else basla(gunKodu());
+  if (g && g.gun === gunKodu()) { sonuc = { ...g, tohum: g.gun }; bitisCiz(); } else basla(gunKodu());
 };
 $("serbest").onclick = $("yeni").onclick = () => basla(null);
-$("anasayfa").onclick = giris;
+$("anasayfa").onclick = () => kapismaAc();
 
 /* ---- Oyun ---- */
-function basla(gun) {
-  sozlukHazirla(gun); haber("");
-  o = { gun, zincir: zincirUret(HAM, gun || String(Math.random()), gun ? gunNo(gun) : undefined), halkalar: [], puan: 0, itiraz: ITIRAZ, kullanilan: new Set(), bekleyen: null, reddedilen: new Set(), mola: 60000 };
+const zincirKur = (tohum) => zincirUret(HAM, tohum, /^\d+-\d+-\d+$/.test(tohum) ? gunNo(tohum) : undefined);
+function basla(gun, rakip) {
+  // Kapışmada iki taraf da aynı sözlükle oynar
+  sozlukHazirla(gun || rakip); haber("");
+  const tohum = gun || rakip?.tohum || Math.random().toString(36).slice(2, 9);
+  o = { gun, tohum, rakip, zincir: zincirKur(tohum), halkalar: [], puan: 0, itiraz: ITIRAZ, kullanilan: new Set(), bekleyen: null, reddedilen: new Set(), mola: 60000 };
   if (gun) {
     const s = oku("seri", { gun: "", n: 0 });
     yaz("seri", { gun, n: s.gun === dun() ? s.n + 1 : 1 });
@@ -234,36 +268,55 @@ function basla(gun) {
 /* Günlük zincir tek haktır: sayfa kapanırsa o ana kadarki hali sayılır */
 function kaydet(durum, bitti) {
   const kesik = durum === "koptu" ? Math.floor(o.puan / 2) : o.puan;
-  sonuc = { gun: o.gun, durum, tam: o.puan, puan: kesik, halkalar: [...o.halkalar], olurdu: [] };
+  sonuc = { gun: o.gun, zorSecti: !!o.zorSecti, tohum: o.tohum, imza: imza(o.asil ||= o.zincir), rakip: o.rakip, durum, tam: o.puan, puan: kesik, halkalar: [...o.halkalar], olurdu: [] };
   if (durum === "koptu") {
     const oz = o.zincir.slice(0, o.halkalar.length + 1);
-    sonuc.halkalar.push({ yazi: oz.at(-1).yazi });
+    sonuc.halkalar.push({ yazi: ayrimda() ? "yol ayrımı" : oz.at(-1).yazi });
     if (bitti) sonuc.olurdu = uyanlar(sozluk, oz).filter((k) => !o.kullanilan.has(sade(k.kelime))).sort((a, b) => a.puan - b.puan).slice(0, 4).map((k) => k.kelime);
   }
+  if (o.rakip) kapismaSakla(sonuc);
   if (o.gun) yaz("gunluk", bitti ? sonuc : { ...sonuc, suruyor: Date.now() });
 }
 
+/* 4. halkada, yol seçilmeden önce */
+const ayrimda = () => o.halkalar.length === YOL && !!o.zincir.zor && !o.secildi;
+function yolSec(zor) {
+  if (!o || !ayrimda()) return;
+  o.secildi = true; o.zorSecti = zor;
+  if (zor) { o.asil = o.zincir; o.zincir = zorYol(o.zincir); }
+  haber(""); soruCiz(); kaydet("koptu");
+}
+$("yolKolay").onclick = () => yolSec(false);
+$("yolZor").onclick = () => yolSec(true);
+function soruCiz() {
+  const n = o.halkalar.length, oz = o.zincir[n], a = ayrimda();
+  $("onek").textContent = a ? "Yol ikiye ayrıldı" : n ? "hem de" : "Bir şey söyle:";
+  $("ozellik").textContent = a ? "Birini seç" : oz.yazi;
+  $("not").textContent = a ? "" : oz.not || (n === YOL && o.zorSecti ? "Zor yol: bilirsen iki kat puan." : "");
+  $("yollar").hidden = !a; $("form").hidden = a;
+  if (a) { for (const [b, x] of [["yolKolay", oz], ["yolZor", o.zincir.zor]]) { const i = document.createElement("i"); i.textContent = x.not || ""; $(b).firstChild.replaceChildren(x.yazi, i); } }
+  const s = $("soru"); s.classList.remove("yeni"); void s.offsetWidth; s.classList.add("yeni");
+  $("girdi").value = ""; if (!a) $("girdi").focus({ preventScroll: true });
+}
+
 function halkaCiz() {
-  const n = o.halkalar.length, oz = o.zincir[n];
+  const n = o.halkalar.length;
   $("simdi").className = "c" + (n % 8);
   $("puan").textContent = `${o.puan} puan`;
-  $("onek").textContent = n ? "hem de" : "Bir şey söyle:";
-  $("ozellik").textContent = oz.yazi; $("not").textContent = oz.not || "";
-  const s = $("soru"); s.classList.remove("yeni"); void s.offsetWidth; s.classList.add("yeni");
   $("kosullar").replaceChildren(...o.zincir.slice(0, n).map((x, i) => {
     const li = document.createElement("li"); li.className = "c" + (i % 8); li.textContent = x.yazi; return li;
   }));
   $("gecmis").replaceChildren(...serit(o.halkalar).reverse());
-  $("girdi").value = ""; $("girdi").focus({ preventScroll: true });
+  soruCiz();
   o.bekleyen = null; o.reddedilen.clear(); $("itiraz").hidden = true;
-  o.bitis = performance.now() + SURE * 1000; o.baglaBitis = n ? performance.now() + BAGLA * 1000 : 0;
+  o.bitis = performance.now() + (SURE + (ayrimda() ? 5 : 0)) * 1000; o.baglaBitis = n ? performance.now() + BAGLA * 1000 : 0;
   calis();
 }
 
 function calis() { clearInterval(saat); saat = setInterval(tik, 100); tik(); }
 function tik() {
   const t = performance.now(), k = Math.max(0, (o.bitis - t) / 1000), b = Math.ceil((o.baglaBitis - t) / 1000);
-  $("simdi").style.setProperty("--kalan", k / SURE);
+  $("simdi").style.setProperty("--kalan", Math.min(1, k / SURE));
   $("sn").textContent = `${Math.ceil(k)} sn`;
   $("bagla").hidden = b <= 0;
   $("bagla").textContent = `Bağla, ${o.puan} puanı al (${b})`;
@@ -281,7 +334,7 @@ function olmadi(m, ceza, itirazli) {
 
 $("form").onsubmit = (e) => {
   e.preventDefault();
-  if (!o) return;
+  if (!o || ayrimda()) return;
   const girdi = $("girdi").value;
   if (o.bekleyen?.tur === "yazim" && o.bekleyen.girdi === girdi) return kabul(o.bekleyen.kayit);
   o.bekleyen = null; $("itiraz").hidden = true;
@@ -315,16 +368,16 @@ $("itiraz").onclick = () => {
   o.itiraz--;
   const og = oku("ogrenilen", {}), kodlar = o.zincir.slice(0, o.halkalar.length + 1).filter((x) => !x.kural).map((x) => x.kod);
   og[b.kayit.kelime] = [...new Set([...(Object.hasOwn(og, b.kayit.kelime) ? og[b.kayit.kelime] : []), ...kodlar])];
-  yaz("ogrenilen", og); sozlukHazirla(o.gun);
+  yaz("ogrenilen", og); sozlukHazirla(o.gun || o.rakip);
   kabul(b.kayit, true);
 };
 
 function kabul(kayit, itirazla) {
-  const n = o.halkalar.length + 1, carpan = itirazla ? 1 : kayit.puan, puan = itirazla ? 1 : n * carpan;
-  o.halkalar.push({ yazi: o.zincir[n - 1].yazi, kelime: kayit.kelime, puan, itiraz: !!itirazla });
+  const n = o.halkalar.length + 1, carpan = itirazla ? 1 : kayit.puan, zor = !!o.zorSecti && n - 1 === YOL, puan = halkaPuani(n - 1, kayit, itirazla, zor);
+  o.halkalar.push({ yazi: o.zincir[n - 1].yazi, kelime: kayit.kelime, puan, itiraz: !!itirazla, zor });
   o.kullanilan.add(sade(kayit.kelime)); o.puan += puan; nota(n - 1);
   if (n === o.zincir.length) return bitir("tukendi");
-  haber(itirazla ? "Peki, sen öyle diyorsan." : ["", "Oldu.", "Güzel, iki katı.", "Kimsenin aklına gelmez, üç katı!"][carpan]);
+  haber(itirazla ? "Peki, sen öyle diyorsan." : zor ? `Zor yoldan ${puan} puan!` : ["", "Oldu.", "Güzel, iki katı.", "Kimsenin aklına gelmez, üç katı!"][carpan]);
   kaydet("koptu"); halkaCiz();
 }
 
@@ -353,18 +406,86 @@ function bitisCiz() {
   $("yeni").hidden = ICERDE;
   $("yeni").textContent = sonuc.gun ? "Serbest zincir oyna" : "Yeni zincir";
   $("paylas").textContent = "Sonucu kopyala";
+  // Taharet'te günün zinciri dışarı verilmez: link, tablodan önce prova yapmaya yarardı
+  $("meydan").hidden = !!(SUNUCU && sonuc.gun) || !sonuc.imza; $("meydan").textContent = sonuc.rakip ? "Sonucunu geri yolla" : "Arkadaşına meydan oku";
+  $("yeni").className = $("meydan").hidden ? "koyu" : "cizgili";
+  karsiCiz();
   goster("son"); if (sonuc.gun) tabloAc(); else $("tablo").hidden = true;
+}
+async function kopyala(metin) {
+  try { await navigator.clipboard.writeText(metin); return true; } catch {
+    const t = document.createElement("textarea"); t.value = metin; document.body.append(t); t.select(); const oldu = document.execCommand("copy"); t.remove(); return oldu;
+  }
 }
 $("paylas").onclick = async () => {
   const n = halkaSayisi();
   const ad = sonuc.gun ? sonuc.gun.split("-").reverse().join(".") : "serbest";
   const metin = `Hem de, ${ad}\n${KARE.concat(KARE).slice(0, n).join("")}${sonuc.durum === "koptu" ? "💥" : "🔗"}\n${n} halka, ${sonuc.puan} puan`;
-  let oldu = false;
-  try { await navigator.clipboard.writeText(metin); oldu = true; } catch {
-    const t = document.createElement("textarea"); t.value = metin; document.body.append(t); t.select(); oldu = document.execCommand("copy"); t.remove();
-  }
-  $("paylas").textContent = oldu ? "Kopyalandı" : "Kopyalanamadı";
+  $("paylas").textContent = (await kopyala(metin)) ? "Kopyalandı" : "Kopyalanamadı";
 };
+
+/* ---- Kapışma ----
+   Zincir tohumdan üretildiği için link yeter, sunucu gerekmez. Linkteki puan beyandır, denetlenmez. */
+const ADRES = location.hostname === "localhost" ? location.origin + location.pathname : "https://hem-de.vercel.app/";
+/* Oyun güncellenince aynı tohum başka zincir verebilir; imza bunu fark eder */
+const imza = (z) => Math.floor(rastgele([...z, z.zor].map((x) => x?.kod).join())() * 36 ** 5).toString(36);
+let davet = null;
+function davetOku() {
+  const p = new URLSearchParams(location.hash.slice(1)), tohum = p.get("k") || "", puan = Number(p.get("p")), halka = Number(p.get("h"));
+  if (!/^[a-z0-9-]{4,12}$/.test(tohum) || !p.get("p") || !Number.isInteger(puan) || puan < 0 || puan > 999 || !(halka >= 0 && halka <= 7)) return null;
+  if (tohum.includes("-") && !(gunNo(tohum) > 20000 && gunNo(tohum) < 40000)) return null;
+  // Geri yollanan linkte ilk oyuncunun puanı da vardır (q)
+  const q = p.get("q") && /^\d{1,3}$/.test(p.get("q")) ? Number(p.get("q")) : null;
+  return { q, tohum, puan, halka, koptu: p.get("d") === "koptu", imza: p.get("i") || "", ad: (p.get("a") || "").slice(0, 16) || "Arkadaşın" };
+}
+const halkaYaz = (n, koptu) => `${n} halka${koptu ? ", koptu" : ""}`;
+function oynanmis(tohum) {
+  const g = oku("gunluk", null);
+  return oku("kapisma", []).find((x) => x.tohum === tohum) || (g?.gun === tohum ? { ...g, tohum } : null);
+}
+function kapismaSakla(s) { yaz("kapisma", [s, ...oku("kapisma", []).filter((x) => x.tohum !== s.tohum)].slice(0, 20)); }
+function davetCiz() {
+  $("davet").hidden = !davet;
+  if (!davet) return;
+  $("kapis").textContent = davet.q === null ? "Kapışmaya başla" : "Aynı zinciri oyna";
+  if (davet.q !== null) {
+    const f = davet.puan - davet.q;
+    $("davetBaslik").textContent = f ? `${davet.ad} ${Math.abs(f)} puanla ${f > 0 ? "kazandı" : "kaybetti"}` : `${davet.ad} berabere kaldı`;
+    $("davetYazi").textContent = `${davet.ad} ${davet.puan} puan, meydan okuyan ${davet.q} puan. Bu zinciri oynamadıysan sen de dene.`;
+    return;
+  }
+  $("davetBaslik").textContent = `${davet.ad} sana meydan okudu`;
+  $("davetYazi").textContent = `${davet.puan} puan, ${halkaYaz(davet.halka, davet.koptu)}. Aynı zinciri oyna, tek hakkın var.`;
+}
+/* Link açılınca: bu zinciri oynadıysan sonuçlar, oynamadıysan davet görünür */
+function kapismaAc() {
+  if (o) return; // oyun sürerken gelen link, oyun bitip başa dönünce görünür
+  davet = davetOku();
+  const once = davet && oynanmis(davet.tohum);
+  if (!once) return giris();
+  sonuc = { ...once, rakip: davet }; davetBitti(); bitisCiz();
+}
+function davetBitti() { davet = null; history.replaceState(null, "", location.pathname + location.search); }
+$("kapis").onclick = () => { const r = davet; davetBitti(); basla(r.tohum === gunKodu() ? r.tohum : null, r); };
+function karsiCiz() {
+  const r = sonuc.rakip; $("karsi").hidden = !r;
+  if (!r) return;
+  const f = sonuc.puan - r.puan;
+  $("karsiBaslik").textContent = f > 0 ? `${f} puanla kazandın!` : f < 0 ? `${-f} puanla kaybettin.` : "Berabere!";
+  $("karsiBen").textContent = sonuc.puan; $("karsiBenAlt").textContent = halkaYaz(halkaSayisi(), sonuc.durum === "koptu");
+  $("karsiAd").textContent = r.ad; $("karsiO").textContent = r.puan; $("karsiOAlt").textContent = halkaYaz(r.halka, r.koptu);
+  $("karsiNot").textContent = r.imza !== sonuc.imza ? "Oyun bu arada güncellenmiş, zincirleriniz aynı olmayabilir." : "";
+}
+$("meydan").onclick = async () => {
+  kapismaSakla(sonuc);
+  const n = halkaSayisi(), p = new URLSearchParams({ k: sonuc.tohum, p: sonuc.puan, h: n, d: sonuc.durum, i: sonuc.imza });
+  if (sonuc.rakip) p.set("q", sonuc.rakip.puan);
+  if (oku("takma", "")) p.set("a", oku("takma", ""));
+  const url = `${ADRES}#${p}`, metin = `Hem de: ${sonuc.puan} puan, ${halkaYaz(n, sonuc.durum === "koptu")}. ${sonuc.rakip ? "Sonucumuza bak:" : "Aynı zinciri sen de dene:"}`;
+  if (navigator.share) { try { await navigator.share({ text: metin, url }); return; } catch (e) { if (e.name === "AbortError") return; } }
+  $("meydan").textContent = (await kopyala(`${metin}\n${url}`)) ? "Link kopyalandı, arkadaşına yapıştır" : "Kopyalanamadı";
+};
+addEventListener("hashchange", kapismaAc);
 
 /* ---- Liderlik tablosu ----
    Yalnız Taharet içinde açılınca vardır; sunucunun adresi çerçeveden okunur.
@@ -401,7 +522,7 @@ async function gonder(nick) {
   if (Date.now() - g.suruyor < 95000) return; // başka sekmede oynanıyor olabilir: bir halka en çok 30 sn, mola 60 sn
   const isaretle = () => { const s = oku("gunluk", null); if (s?.gun === g.gun) yaz("gunluk", { ...s, gonderildi: true }); if (sonuc?.gun === g.gun) sonuc.gonderildi = true; };
   try {
-    await sunucu("mutation", "submit", { day: gunNo(g.gun), player: oyuncu(), nick, ending: g.durum, words: g.halkalar.filter((h) => h.kelime).map((h) => ({ kelime: h.kelime, itiraz: !!h.itiraz })) });
+    await sunucu("mutation", "submit", { day: gunNo(g.gun), player: oyuncu(), nick, ...(g.zorSecti && { hard: true }), ending: g.durum, words: g.halkalar.filter((h) => h.kelime).map((h) => ({ kelime: h.kelime, itiraz: !!h.itiraz })) });
     isaretle();
   } catch (e) { if (["bad_game", "day_changed"].includes(e.kod)) isaretle(); throw e; }
 }
@@ -428,14 +549,14 @@ async function siralariCiz() {
   $("siralar").replaceChildren(...l.map((x) => {
     const li = document.createElement("li"), s = document.createElement("span"), a = document.createElement("b"), p = document.createElement("span"), k = document.createElement("small");
     s.textContent = x.place + "."; a.textContent = x.nick + (x.mine ? " (sen)" : ""); p.textContent = `${x.points} puan`;
-    k.textContent = sekme === "week" ? `${x.days} gün oynadı` : `${x.links} halka${x.ending === "koptu" ? ", koptu" : ""}${x.words?.length ? ": " + x.words.join(", ") : ""}`;
+    k.textContent = sekme === "week" ? `${x.days} gün oynadı` : `${halkaYaz(x.links, x.ending === "koptu")}${x.hard ? ", zor yol" : ""}${x.words?.length ? ": " + x.words.map((w, i) => ({ yalniz: "🦄\u00a0", itiraz: "✋\u00a0" }[x.marks?.[i]] || "") + w).join(", ") : ""}`;
     if (x.mine) li.className = "ben";
     li.append(s, a, p, k); return li;
   }));
   const ben = l.find((x) => x.mine);
   $("tabloBaslik").textContent = ben ? `${sekme === "week" ? "Bu hafta" : "Bugün"} ${ben.place}. sıradasın` : "Liderlik tablosu";
   $("tabloNot").textContent = !l.length ? (sekme === "week" ? "Bu hafta henüz kimse yok." : "Bugün henüz kimse yok. İlk sen ol.")
-    : sekme === "week" ? "Pazartesiden cumaya günlük puanlar toplanır." : l[0].words ? "" : "Kelimeler, sonucun tabloya girince görünür.";
+    : sekme === "week" ? "Pazartesiden cumaya günlük puanlar toplanır." : l[0].words ? "🦄\u00a0bugün yalnız onun bulduğu kelime. ✋\u00a0İtirazla geçti." : "Kelimeler, sonucun tabloya girince görünür.";
 }
 $("bugun").onclick = () => { sekme = "today"; siralariCiz(); };
 $("hafta").onclick = () => { sekme = "week"; siralariCiz(); };
@@ -466,7 +587,7 @@ document.addEventListener("visibilitychange", () => {
   if (document.hidden) { gizlendi = performance.now(); clearInterval(saat); }
   else if (gizlendi) { const f = Math.min(performance.now() - gizlendi, o.mola); o.mola -= f; gizlendi = 0; o.bitis += f; if (o.baglaBitis) o.baglaBitis += f; calis(); }
 });
-giris();
+kapismaAc();
 </script>
 </body>
 </html>

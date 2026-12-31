@@ -45,6 +45,8 @@ export default defineSchema({
     points: v.number(),
     objections: v.number(),
     ending: v.union(v.literal("koptu"), v.literal("baglandi"), v.literal("tukendi")),
+    /** 4. halkada zor yol seçildi mi */
+    hard: v.optional(v.boolean()),
     words: v.array(v.object({ kelime: v.string(), puan: v.number(), itiraz: v.boolean() })),
   })
     .index("by_day_player", ["day", "player"])

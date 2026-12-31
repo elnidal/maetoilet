@@ -16,20 +16,28 @@ const mondayOf = (day: number) => day - ((((day + 3) % 7) + 7) % 7)
 
 type Entry = { kelime: string; ad: string; puan: number; kodlar: Set<string> }
 type Rule = { yazi: string }
+type Chain = Rule[] & { zor?: Rule }
 type Verdict = { sonuc: string; kayit?: Entry }
 const game = oyun as unknown as {
   sozlukYap: (raw: string) => Map<string, Entry>
-  zincirUret: (dict: Map<string, Entry>, seed: string, day: number) => Rule[]
+  zincirUret: (dict: Map<string, Entry>, seed: string, day: number) => Chain
+  zorYol: (chain: Chain) => Chain
+  halkaPuani: (link: number, entry: Entry, objected: boolean, hard: boolean) => number
+  YOL: number
   hakem: (dict: Map<string, Entry>, word: string, rules: Rule[], used: Set<string>) => Verdict
   sade: (s: string) => string
 }
 let dict: Map<string, Entry> | undefined
 
 /** Puan telefondan alınmaz; kelimeler burada yeniden değerlendirilir. */
-function judge(day: number, words: { kelime: string; itiraz: boolean }[], ending: "koptu" | "baglandi" | "tukendi") {
+function judge(day: number, words: { kelime: string; itiraz: boolean }[], ending: "koptu" | "baglandi" | "tukendi", hard: boolean) {
   dict ??= game.sozlukYap(SOZLUK as unknown as string)
   const date = new Date(day * 24 * HOUR)
-  const chain = game.zincirUret(dict, `${date.getUTCFullYear()}-${date.getUTCMonth() + 1}-${date.getUTCDate()}`, day)
+  let chain = game.zincirUret(dict, `${date.getUTCFullYear()}-${date.getUTCMonth() + 1}-${date.getUTCDate()}`, day)
+  if (hard) {
+    if (!chain.zor || words.length < game.YOL) throw new ConvexError("bad_game")
+    chain = game.zorYol(chain)
+  }
   const done = words.length === chain.length
   if (words.length > chain.length || done !== (ending === "tukendi") || (ending === "baglandi" && !words.length)) {
     throw new ConvexError("bad_game")
@@ -41,7 +49,7 @@ function judge(day: number, words: { kelime: string; itiraz: boolean }[], ending
     const ok = itiraz ? sonuc === "anlam" || sonuc === "bilinmiyor" : sonuc === "dogru"
     if (!ok || !kayit) throw new ConvexError("bad_game")
     used.add(game.sade(kayit.kelime))
-    return { kelime: kayit.kelime, puan: itiraz ? 1 : (i + 1) * kayit.puan, itiraz }
+    return { kelime: kayit.kelime, puan: game.halkaPuani(i, kayit, itiraz, hard), itiraz }
   })
   const objections = judged.filter((w) => w.itiraz).length
   if (objections > MAX_OBJECTIONS) throw new ConvexError("bad_game")
@@ -89,11 +97,22 @@ export const today = query({
     const rows: Doc<"gameScores">[] = await between(ctx, args.day, args.day)
     // Kelimeler, o günün zincirini bitirmemiş kişiye gösterilmez.
     const played = rows.some((r) => r.player === args.player)
+    const key = (w: string) => game.sade(w)
+    const count = new Map<string, number>()
+    for (const w of rows.flatMap((r) => r.words)) count.set(key(w.kelime), (count.get(key(w.kelime)) ?? 0) + 1)
+    // Rozet kişi başına bir tane: yalnız onda çıkan, en ileri halkadaki kelime. İtirazlı kelime
+    // uydurulabildiği için sayılmaz; iki kişiyle de karşılaştırma anlamlı olmaz.
+    const marksOf = (words: Doc<"gameScores">["words"]) => {
+      const best = rows.length < 3 ? -1 : words.findLastIndex((w) => !w.itiraz && count.get(key(w.kelime)) === 1)
+      return words.map((w, i) => (w.itiraz ? "itiraz" : i === best ? "yalniz" : null))
+    }
     return rank(rows, args.player).map(({ line, place, mine }) => ({
       place,
       mine,
       nick: line.nick,
       points: line.points,
+      hard: line.hard ?? false,
+      marks: played ? marksOf(line.words) : null,
       links: line.words.length,
       ending: line.ending,
       words: played ? line.words.map((w) => w.kelime) : null,
@@ -127,8 +146,9 @@ export const submit = mutation({
     nick: v.string(),
     ending: v.union(v.literal("koptu"), v.literal("baglandi"), v.literal("tukendi")),
     words: v.array(v.object({ kelime: v.string(), itiraz: v.boolean() })),
+    hard: v.optional(v.boolean()),
   },
-  handler: async (ctx, { day, player, nick, ending, words }) => {
+  handler: async (ctx, { day, player, nick, ending, words, hard = false }) => {
     // Gece yarısından hemen önce bitirilen zincir bir saat daha kabul edilir.
     if (day !== dayNumber(Date.now()) && day !== dayNumber(Date.now() - HOUR)) throw new ConvexError("day_changed")
     if (player.length < 16 || player.length > 64) throw new ConvexError("bad_game")
@@ -136,8 +156,8 @@ export const submit = mutation({
     // Günde tek hak: ilk gönderilen sonuç kalır.
     if (rows.some((r) => r.player === player)) return
     if (rows.length >= MAX_PER_DAY) throw new ConvexError("full")
-    const result = judge(day, words, ending)
-    await ctx.db.insert("gameScores", { day, player, nick: await checkNick(ctx, nick, player), ending, ...result })
+    const result = judge(day, words, ending, hard)
+    await ctx.db.insert("gameScores", { day, player, nick: await checkNick(ctx, nick, player), ending, hard, ...result })
   },
 })
 

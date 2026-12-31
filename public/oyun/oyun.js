@@ -97,6 +97,31 @@ function rastgele(tohum) {
 const EN_AZ = [0, 90, 32, 16, 11, 9];
 /* Aynı zincire bunlardan en çok ikisi girer; yoksa her zincir takıya, kuşa ya da yemeğe çıkıyor */
 const KUMELER = [["hediye", "pahali", "giyilir", "metal", "kayip", "kedi"], ["canli", "ses", "ucar", "orman", "ayakli"], ["yenir", "biter", "koku", "komsu"]];
+/* Yol ayrımı: 4. halkaya ikinci bir özellik bulur. Dar olanı zincir.zor olur, ötekisi zincirde kalır.
+   Hangisi seçilirse seçilsin sonraki halkalar cevapsız kalmaz. */
+const YOL = 3;
+function yolAyir(zincir, kelimeler, uyum, rng) {
+  const say = (oz) => zincir.slice(YOL).map((_, i) => kelimeler.filter((_, j) => oz.slice(0, YOL + i + 1).every((o) => uyum.get(o)[j])));
+  const asil = say(zincir), aday = [];
+  for (const o of [...HARF, ...ANLAM]) {
+    if (!uyum.has(o) || zincir.includes(o) || (o.aile && zincir.some((z) => z.aile === o.aile))) continue;
+    const oz = zincir.map((z, i) => (i === YOL ? o : z));
+    if (KUMELER.some((k) => oz.filter((z) => k.includes(z.kod)).length > 2)) continue;
+    const yeni = say(oz), oran = yeni[0].length / asil[0].length;
+    if (oran > 0.75 && oran < 1.34) continue; // ikisi aynı zorlukta olmasın
+    if (yeni.every((l, i) => new Set(l.map((k) => k.ad)).size >= YOL + i + 2 && (!i || l.length < yeni[i - 1].length))) aday.push([o, oran]);
+  }
+  if (!aday.length) return false;
+  let zar = rng() * aday.reduce((t, [o]) => t + (o.agirlik ?? 1), 0);
+  const [o, oran] = aday.find(([o]) => (zar -= o.agirlik ?? 1) < 0) || aday[0];
+  zincir.zor = oran < 1 ? o : zincir[YOL];
+  if (oran > 1) zincir[YOL] = o;
+  return true;
+}
+/* Zor yol seçilince oynanan zincir; bu halkanın puanı iki kat */
+const zorYol = (zincir) => Object.assign(zincir.map((o, i) => (i === YOL ? zincir.zor : o)), { zor: zincir.zor });
+const halkaPuani = (i, kayit, itirazla, zor) => (itirazla ? 1 : (i + 1) * kayit.puan * (zor && i === YOL ? 2 : 1));
+
 /* sira: günün numarası. Verilirse açılış özelliği her gün sırayla değişir, arka arkaya benzer zincir gelmez. */
 function zincirUret(sozluk, tohum, sira) {
   const rng = rastgele(tohum), kelimeler = [...sozluk.values()];
@@ -104,7 +129,7 @@ function zincirUret(sozluk, tohum, sira) {
   const acilis = ANLAM.filter((o) => uyum.has(o) && uyum.get(o).filter(Boolean).length >= EN_AZ[1]);
   const karma = rastgele("açılış"), sirali = acilis.map((o) => [karma(), o]).sort((a, b) => a[0] - b[0]).map((x) => x[1]);
   let enIyi = [];
-  for (let deneme = 0; deneme < 60; deneme++) {
+  for (let deneme = 0; deneme < 160; deneme++) {
     let kalan = kelimeler.map((_, i) => i);
     const zincir = [], aileler = new Set();
     for (let n = 1; n <= 7; n++) {
@@ -125,7 +150,7 @@ function zincirUret(sozluk, tohum, sira) {
       zincir.push(s[0]); kalan = s[1];
       if (s[0].aile) aileler.add(s[0].aile);
     }
-    if (zincir.length >= 6) return zincir;
+    if (zincir.length >= 6 && yolAyir(zincir, kelimeler, uyum, rng)) return zincir;
     if (zincir.length > enIyi.length) enIyi = zincir;
   }
   return enIyi;
@@ -178,4 +203,4 @@ function hakem(sozluk, girdi, ozellikler, kullanilan) {
   return anlam ? { sonuc: "anlam", kayit, ozellik: anlam } : { sonuc: "dogru", kayit };
 }
 
-if (typeof module !== "undefined") module.exports = { ANLAM, HARF, OZELLIK, sozlukYap, zincirUret, hakem, uyanlar, sade, ad };
+if (typeof module !== "undefined") module.exports = { YOL, zorYol, halkaPuani, ANLAM, HARF, OZELLIK, sozlukYap, zincirUret, hakem, uyanlar, sade, ad };
